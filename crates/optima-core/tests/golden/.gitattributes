@@ -1,0 +1,2 @@
+# Golden vectors are compared byte for byte: .NET wrote them with CRLF, so Git must not convert them.
+* -text

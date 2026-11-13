@@ -1,0 +1,195 @@
+[
+  {
+    "case": "builtin Default",
+    "profile": {
+      "name": "Default",
+      "description": "No system changes. Launches the game exactly as Google Play Games would.",
+      "display": {
+        "virtualDisplay": false,
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60,
+        "makePrimary": false
+      },
+      "performance": {
+        "powerPlan": "Unchanged",
+        "priority": "Unchanged",
+        "disablePowerThrottling": false,
+        "cpuAffinityMask": 0,
+        "cleanupProcessNames": []
+      },
+      "isBuiltIn": true
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:false,\u0022width\u0022:1920,\u0022height\u0022:1080,\u0022refreshRate\u0022:60,\u0022makePrimary\u0022:false},\u0022performance\u0022:{\u0022powerPlan\u0022:0,\u0022priority\u0022:0,\u0022disablePowerThrottling\u0022:false,\u0022cpuAffinityMask\u0022:0,\u0022cleanup\u0022:[]}}",
+    "hash": "05b073348931"
+  },
+  {
+    "case": "builtin Balanced",
+    "profile": {
+      "name": "Balanced",
+      "description": "Moderate optimization with minimal system changes: high-performance power plan and above-normal process priority.",
+      "display": {
+        "virtualDisplay": false,
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60,
+        "makePrimary": false
+      },
+      "performance": {
+        "powerPlan": "HighPerformance",
+        "priority": "AboveNormal",
+        "disablePowerThrottling": false,
+        "cpuAffinityMask": 0,
+        "cleanupProcessNames": []
+      },
+      "isBuiltIn": true
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:false,\u0022width\u0022:1920,\u0022height\u0022:1080,\u0022refreshRate\u0022:60,\u0022makePrimary\u0022:false},\u0022performance\u0022:{\u0022powerPlan\u0022:2,\u0022priority\u0022:2,\u0022disablePowerThrottling\u0022:false,\u0022cpuAffinityMask\u0022:0,\u0022cleanup\u0022:[]}}",
+    "hash": "f061d5c90f7d"
+  },
+  {
+    "case": "builtin Competitive",
+    "profile": {
+      "name": "Competitive",
+      "description": "Latency-first: high process priority, power throttling off, high-performance power plan.",
+      "display": {
+        "virtualDisplay": false,
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60,
+        "makePrimary": false
+      },
+      "performance": {
+        "powerPlan": "HighPerformance",
+        "priority": "High",
+        "disablePowerThrottling": true,
+        "cpuAffinityMask": 0,
+        "cleanupProcessNames": []
+      },
+      "isBuiltIn": true
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:false,\u0022width\u0022:1920,\u0022height\u0022:1080,\u0022refreshRate\u0022:60,\u0022makePrimary\u0022:false},\u0022performance\u0022:{\u0022powerPlan\u0022:2,\u0022priority\u0022:3,\u0022disablePowerThrottling\u0022:true,\u0022cpuAffinityMask\u0022:0,\u0022cleanup\u0022:[]}}",
+    "hash": "792b7673636b"
+  },
+  {
+    "case": "all defaults",
+    "profile": {
+      "name": "x",
+      "description": "",
+      "display": {
+        "virtualDisplay": false,
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60,
+        "makePrimary": false
+      },
+      "performance": {
+        "powerPlan": "Unchanged",
+        "priority": "Unchanged",
+        "disablePowerThrottling": false,
+        "cpuAffinityMask": 0,
+        "cleanupProcessNames": []
+      },
+      "isBuiltIn": false
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:false,\u0022width\u0022:1920,\u0022height\u0022:1080,\u0022refreshRate\u0022:60,\u0022makePrimary\u0022:false},\u0022performance\u0022:{\u0022powerPlan\u0022:0,\u0022priority\u0022:0,\u0022disablePowerThrottling\u0022:false,\u0022cpuAffinityMask\u0022:0,\u0022cleanup\u0022:[]}}",
+    "hash": "05b073348931"
+  },
+  {
+    "case": "everything set",
+    "profile": {
+      "name": "Full",
+      "description": "",
+      "display": {
+        "virtualDisplay": true,
+        "width": 2560,
+        "height": 1440,
+        "refreshRate": 240,
+        "makePrimary": true
+      },
+      "performance": {
+        "powerPlan": "UltimatePerformance",
+        "priority": "High",
+        "disablePowerThrottling": true,
+        "cpuAffinityMask": 18446744073709551615,
+        "cleanupProcessNames": [
+          "discord.exe",
+          "Steam.exe"
+        ]
+      },
+      "isBuiltIn": false
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:true,\u0022width\u0022:2560,\u0022height\u0022:1440,\u0022refreshRate\u0022:240,\u0022makePrimary\u0022:true},\u0022performance\u0022:{\u0022powerPlan\u0022:3,\u0022priority\u0022:3,\u0022disablePowerThrottling\u0022:true,\u0022cpuAffinityMask\u0022:18446744073709551615,\u0022cleanup\u0022:[\u0022discord.exe\u0022,\u0022Steam.exe\u0022]}}",
+    "hash": "5aeb29fbcebc"
+  },
+  {
+    "case": "sort ties keep input order",
+    "profile": {
+      "name": "Sort",
+      "description": "",
+      "display": {
+        "virtualDisplay": false,
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60,
+        "makePrimary": false
+      },
+      "performance": {
+        "powerPlan": "Unchanged",
+        "priority": "Unchanged",
+        "disablePowerThrottling": false,
+        "cpuAffinityMask": 0,
+        "cleanupProcessNames": [
+          "b",
+          "A",
+          "a",
+          "B",
+          "_x",
+          "Z",
+          "z",
+          "10",
+          "9"
+        ]
+      },
+      "isBuiltIn": false
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:false,\u0022width\u0022:1920,\u0022height\u0022:1080,\u0022refreshRate\u0022:60,\u0022makePrimary\u0022:false},\u0022performance\u0022:{\u0022powerPlan\u0022:0,\u0022priority\u0022:0,\u0022disablePowerThrottling\u0022:false,\u0022cpuAffinityMask\u0022:0,\u0022cleanup\u0022:[\u002210\u0022,\u00229\u0022,\u0022A\u0022,\u0022a\u0022,\u0022b\u0022,\u0022B\u0022,\u0022Z\u0022,\u0022z\u0022,\u0022_x\u0022]}}",
+    "hash": "bf99eb1bae68"
+  },
+  {
+    "case": "escaping and non-ASCII",
+    "profile": {
+      "name": "Escapes",
+      "description": "",
+      "display": {
+        "virtualDisplay": false,
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60,
+        "makePrimary": false
+      },
+      "performance": {
+        "powerPlan": "Balanced",
+        "priority": "Idle",
+        "disablePowerThrottling": false,
+        "cpuAffinityMask": 5,
+        "cleanupProcessNames": [
+          "\u003Cscript\u003E\u0026\u0027\u002B\u0022\\.exe",
+          "tab\tname",
+          "Spotify\u2122.exe",
+          "\u0414\u0438\u0441\u043A\u043E\u0440\u0434.exe",
+          "emoji\uD83D\uDE00.exe",
+          "\u00E9",
+          "\u00DF",
+          "STRASSE",
+          "stra\u00DFe",
+          "\u0131",
+          "I"
+        ]
+      },
+      "isBuiltIn": false
+    },
+    "canonicalJson": "{\u0022display\u0022:{\u0022virtualDisplay\u0022:false,\u0022width\u0022:1920,\u0022height\u0022:1080,\u0022refreshRate\u0022:60,\u0022makePrimary\u0022:false},\u0022performance\u0022:{\u0022powerPlan\u0022:1,\u0022priority\u0022:5,\u0022disablePowerThrottling\u0022:false,\u0022cpuAffinityMask\u0022:5,\u0022cleanup\u0022:[\u0022\\u003Cscript\\u003E\\u0026\\u0027\\u002B\\u0022\\\\.exe\u0022,\u0022emoji\\uD83D\\uDE00.exe\u0022,\u0022I\u0022,\u0022Spotify\\u2122.exe\u0022,\u0022STRASSE\u0022,\u0022stra\\u00DFe\u0022,\u0022tab\\tname\u0022,\u0022\\u00E9\u0022,\u0022\\u00DF\u0022,\u0022\\u0131\u0022,\u0022\\u0414\\u0438\\u0441\\u043A\\u043E\\u0440\\u0434.exe\u0022]}}",
+    "hash": "195f7d8c5355"
+  }
+]

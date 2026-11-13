@@ -1,0 +1,9 @@
+{
+  "note": "Throwaway test key, not the release key. Signed bytes are \u0027payload\u0027.",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiv2PlAfQFaVKaKX5Xa1DRI\u002BVFvQL1dggZZbsMhXX8jlwZC5XGNsPttiQjzUJ0MzGXaBMg7ir9RrpIR1028txKA==",
+  "version": "0.9.0",
+  "setupSha256Hex": "043B37428D0F040A906DE98372E3DF9F7978E5A4F12335A5888F8056768C91C9",
+  "payload": "optima-update\n0.9.0\n043B37428D0F040A906DE98372E3DF9F7978E5A4F12335A5888F8056768C91C9",
+  "signature": "zdaUjVcruOFlaImlbnKUmkkdgFk3DgIgtz8EfHgKGN1AMlyVbtiYTwpB7B4emxJiQ3wGqp0qRHoYNcTwrE\u002B5NA==",
+  "releasePublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOv8ug2dGAaOzAnv/rTe561J2n4sYcobtoKA\u002Be0QWLg6STl/qdtKWCRjvEJtjMJ3jN1sMzztXGDkAB71DDuavbw=="
+}

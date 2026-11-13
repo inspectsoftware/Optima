@@ -1,0 +1,59 @@
+[
+  {
+    "name": "Default",
+    "description": "No system changes. Launches the game exactly as Google Play Games would.",
+    "display": {
+      "virtualDisplay": false,
+      "width": 1920,
+      "height": 1080,
+      "refreshRate": 60,
+      "makePrimary": false
+    },
+    "performance": {
+      "powerPlan": "Unchanged",
+      "priority": "Unchanged",
+      "disablePowerThrottling": false,
+      "cpuAffinityMask": 0,
+      "cleanupProcessNames": []
+    },
+    "isBuiltIn": true
+  },
+  {
+    "name": "Balanced",
+    "description": "Moderate optimization with minimal system changes: high-performance power plan and above-normal process priority.",
+    "display": {
+      "virtualDisplay": false,
+      "width": 1920,
+      "height": 1080,
+      "refreshRate": 60,
+      "makePrimary": false
+    },
+    "performance": {
+      "powerPlan": "HighPerformance",
+      "priority": "AboveNormal",
+      "disablePowerThrottling": false,
+      "cpuAffinityMask": 0,
+      "cleanupProcessNames": []
+    },
+    "isBuiltIn": true
+  },
+  {
+    "name": "Competitive",
+    "description": "Latency-first: high process priority, power throttling off, high-performance power plan.",
+    "display": {
+      "virtualDisplay": false,
+      "width": 1920,
+      "height": 1080,
+      "refreshRate": 60,
+      "makePrimary": false
+    },
+    "performance": {
+      "powerPlan": "HighPerformance",
+      "priority": "High",
+      "disablePowerThrottling": true,
+      "cpuAffinityMask": 0,
+      "cleanupProcessNames": []
+    },
+    "isBuiltIn": true
+  }
+]
