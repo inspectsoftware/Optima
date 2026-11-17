@@ -1,0 +1,21 @@
+[package]
+name = "optima-app"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+# Packaged as Optima.exe (publish.ps1 renames: Cargo binary names cannot hold a dot).
+[[bin]]
+name = "optima"
+path = "src/main.rs"
+
+[dependencies]
+optima-core = { path = "../optima-core" }
+optima-win = { path = "../optima-win" }
+tracing.workspace = true
+# The UI (decided at the stage 1 gate): winit backend, Skia's software renderer.
+slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit", "renderer-skia", "unstable-winit-030"] }
+
+[build-dependencies]
+slint-build = "=1.18.1"
