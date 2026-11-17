@@ -1,0 +1,14 @@
+[package]
+name = "optima-win"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+optima-core = { path = "../optima-core" }
+tracing.workspace = true
+# Win32 calls. Each module adds the features it needs; keep the list sorted.
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+] }

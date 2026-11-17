@@ -1,0 +1,6 @@
+//! Optima's Windows side: the platform traits of `optima_core::abstractions` implemented on Win32
+//! (ports of Optima.Platform.Windows, Optima.Driver and the Windows parts of Optima.Monitoring).
+//!
+//! Tests that would change this PC (display modes, power plans, the registry, devices) are
+//! `#[ignore]`: run them only on purpose.
+#![cfg(windows)]
