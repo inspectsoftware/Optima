@@ -561,7 +561,6 @@ impl NetworkQualityStats {
 }
 
 /// A completed session in history.
-// shortcut: Boost joins this record with the Boost module.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionRecord {
     pub id: i64,
@@ -580,6 +579,9 @@ pub struct SessionRecord {
     pub stats_delta: Option<crate::stats::CopsProfileDelta>,
     /// The player's current season when the run started: what a later refresh measures against.
     pub stats_baseline: Option<crate::stats::CopsSeasonStats>,
+    /// Which Boost switches were on and which worked. None for sessions saved before this was
+    /// kept: they are left out of the comparison rather than counted as Boost off.
+    pub boost: Option<crate::boost::BoostSessionRecord>,
 }
 
 impl SessionRecord {
@@ -599,6 +601,7 @@ impl SessionRecord {
             game_version: None,
             stats_delta: None,
             stats_baseline: None,
+            boost: None,
         }
     }
 }

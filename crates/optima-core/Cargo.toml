@@ -20,3 +20,5 @@ base64.workspace = true
 ureq.workspace = true
 # detection.json patterns, INF sections, GPG's logcat lines and the news page, as .NET Regex matched them.
 regex.workspace = true
+# The session history in sessions.db, as 0.8.8's Microsoft.Data.Sqlite store kept it; bundled so no sqlite3.dll ships.
+rusqlite.workspace = true
