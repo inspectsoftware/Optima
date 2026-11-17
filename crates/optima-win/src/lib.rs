@@ -4,3 +4,10 @@
 //! Tests that would change this PC (display modes, power plans, the registry, devices) are
 //! `#[ignore]`: run them only on purpose.
 #![cfg(windows)]
+
+pub mod driver;
+pub mod elevation;
+pub mod monitoring;
+pub mod pnp;
+#[cfg(test)]
+mod test_fakes;
