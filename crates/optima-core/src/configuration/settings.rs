@@ -5,6 +5,7 @@ use std::io;
 use std::sync::Mutex;
 
 use super::{AppPaths, JsonStore};
+use crate::linking::normalize_base_url;
 use crate::models::{AppSettings, DEFAULT_BOT_URL};
 
 /// The address every configuration from before the community bot carries: a default, never a choice.
@@ -24,21 +25,13 @@ struct State {
     unsaved: bool,
 }
 
-/// BotLinkClient.NormalizeBaseUrl, as far as the migration needs it: a typed address that only
-/// differs by blanks, a trailing slash or a missing scheme is the same address.
-// shortcut: no URI validation; it only decides equality with a valid address. Port the full one with Linking.
-fn normalized(typed: &str) -> String {
-    let value = typed.trim().trim_end_matches('/');
-    if value.contains("://") { value.to_string() } else { format!("http://{value}") }
-}
-
 /// The one-time move off the old built-in bot address. The flag it sets lets a self-hoster type the
 /// local address back in and keep it.
 fn migrate(settings: AppSettings) -> AppSettings {
     if settings.discord_bot_url_migrated {
         return settings;
     }
-    let url = if normalized(&settings.discord_bot_url) == LEGACY_LOCAL_BOT_ADDRESS {
+    let url = if normalize_base_url(&settings.discord_bot_url).as_deref() == Some(LEGACY_LOCAL_BOT_ADDRESS) {
         DEFAULT_BOT_URL.to_string()
     } else {
         settings.discord_bot_url.clone()

@@ -561,7 +561,7 @@ impl NetworkQualityStats {
 }
 
 /// A completed session in history.
-// shortcut: StatsDelta, StatsBaseline and Boost join this record with the Stats and Boost modules.
+// shortcut: Boost joins this record with the Boost module.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionRecord {
     pub id: i64,
@@ -576,6 +576,10 @@ pub struct SessionRecord {
     pub launch_kind: LaunchKind,
     pub network: Option<NetworkQualityStats>,
     pub game_version: Option<String>,
+    /// What the run moved on the player's public profile, when the API showed it.
+    pub stats_delta: Option<crate::stats::CopsProfileDelta>,
+    /// The player's current season when the run started: what a later refresh measures against.
+    pub stats_baseline: Option<crate::stats::CopsSeasonStats>,
 }
 
 impl SessionRecord {
@@ -593,6 +597,8 @@ impl SessionRecord {
             launch_kind: LaunchKind::Play,
             network: None,
             game_version: None,
+            stats_delta: None,
+            stats_baseline: None,
         }
     }
 }

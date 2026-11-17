@@ -259,3 +259,159 @@ pub fn parse_profile(json: &str) -> Option<CopsPlayerProfile> {
         ban_detail,
     })
 }
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// Captured 2026-10-04 from the public profile endpoint, name and id replaced (CopsApiFixtures.cs).
+    pub const RANKED_PROFILE_RESPONSE: &str = include_str!("../../tests/fixtures/cops-ranked-profile.json");
+    const BANNED_PROFILE_RESPONSE: &str = include_str!("../../tests/fixtures/cops-banned-profile.json");
+    const REAL_PROFILE_RESPONSE: &str = include_str!("../../tests/fixtures/cops-real-profile.json");
+
+    fn profile(json: &str) -> CopsPlayerProfile {
+        parse_profile(json).expect("a profile")
+    }
+
+    fn mode(k: i64, d: i64, a: i64, w: i64, l: i64) -> CopsModeStats {
+        CopsModeStats { kills: k, deaths: d, assists: a, wins: w, losses: l }
+    }
+
+    // CopsApiParsingTests
+    #[test]
+    fn parses_the_real_captured_response() {
+        let p = profile(REAL_PROFILE_RESPONSE);
+        assert_eq!((p.name.as_str(), p.user_id, p.level), ("frosty", 259425939, 1));
+        assert!(p.seasons.len() >= 9, "expected many seasons, got {}", p.seasons.len());
+        assert_eq!(p.current_season().unwrap().season, p.seasons.iter().map(|s| s.season).max().unwrap());
+    }
+
+    #[test]
+    fn the_real_endpoint_answers_with_an_array_root() {
+        // usernames= takes a comma list, so even a single lookup comes back as [ {...} ].
+        assert!(REAL_PROFILE_RESPONSE.trim_start().starts_with('['));
+    }
+
+    #[test]
+    fn single_object_root_also_parses() {
+        assert_eq!(profile(r#"{"basicInfo":{"userID":7,"name":"solo"}}"#).name, "solo");
+    }
+
+    #[test]
+    fn garbage_and_empty_shapes_return_none() {
+        for json in ["not json at all", "{}", "[]", "null"] {
+            assert_eq!(parse_profile(json), None, "{json}");
+        }
+    }
+
+    #[test]
+    fn missing_stats_section_still_parses_basics() {
+        let p = profile(r#"{"basicInfo":{"userID":42,"name":"tester"}}"#);
+        assert_eq!((p.user_id, p.name.as_str()), (42, "tester"));
+        assert!(p.seasons.is_empty());
+        assert_eq!(p.current_season(), None);
+    }
+
+    #[test]
+    fn missing_mode_fields_become_zeros() {
+        let p = profile(r#"{"basicInfo":{"name":"x"},"stats":{"seasonal_stats":[{"season":3,"ranked":{"k":7}}]}}"#);
+        assert_eq!(p.seasons.len(), 1);
+        let season = p.seasons[0];
+        assert_eq!(season.season, 3);
+        assert_eq!((season.ranked.kills, season.ranked.deaths), (7, 0));
+        assert_eq!((season.casual, season.custom), (CopsModeStats::ZERO, CopsModeStats::ZERO));
+    }
+
+    // CopsProfileDeltaTests
+    fn profile_with(seasons: &[CopsSeasonStats]) -> CopsPlayerProfile {
+        CopsPlayerProfile { user_id: 1, name: "p".into(), level: 10, seasons: seasons.to_vec(), ..Default::default() }
+    }
+
+    fn season(season: i32, ranked: CopsModeStats) -> CopsSeasonStats {
+        CopsSeasonStats { season, ranked, ..Default::default() }
+    }
+
+    #[test]
+    fn simple_session_delta_is_field_wise() {
+        let before = profile_with(&[season(5, mode(100, 80, 30, 40, 35))]);
+        let after = profile_with(&[season(5, mode(118, 91, 33, 41, 36))]);
+        let delta = CopsProfileDelta::between(Some(&before), Some(&after)).unwrap();
+        assert_eq!(delta.season, 5);
+        assert_eq!(delta.ranked, mode(18, 11, 3, 1, 1));
+        assert!(delta.casual.is_zero());
+    }
+
+    #[test]
+    fn season_rollover_uses_the_new_season_raw_values() {
+        let before = profile_with(&[season(5, mode(500, 400, 100, 200, 180))]);
+        let after = profile_with(&[season(5, mode(500, 400, 100, 200, 180)), season(6, mode(12, 9, 2, 1, 0))]);
+        let delta = CopsProfileDelta::between(Some(&before), Some(&after)).unwrap();
+        assert_eq!((delta.season, delta.ranked), (6, mode(12, 9, 2, 1, 0)));
+    }
+
+    #[test]
+    fn server_corrections_never_go_negative() {
+        let before = profile_with(&[season(5, mode(100, 100, 100, 50, 50))]);
+        let after = profile_with(&[season(5, mode(90, 105, 100, 49, 51))]);
+        assert_eq!(CopsProfileDelta::between(Some(&before), Some(&after)).unwrap().ranked, mode(0, 5, 0, 0, 1));
+    }
+
+    #[test]
+    fn missing_snapshots_handled_gracefully() {
+        let after = profile_with(&[season(2, mode(5, 3, 1, 1, 0))]);
+        assert_eq!(CopsProfileDelta::between(Some(&after), None), None);
+        assert_eq!(CopsProfileDelta::between(None, Some(&after)).unwrap().ranked, mode(5, 3, 1, 1, 0));
+    }
+
+    #[test]
+    fn matches_counted_is_wins_plus_losses() {
+        assert_eq!(mode(10, 5, 2, 2, 1).matches_counted(), 3);
+    }
+
+    // CopsProfileParsingTests
+    #[test]
+    fn level_and_experience_are_read_from_the_profile() {
+        let p = profile(RANKED_PROFILE_RESPONSE);
+        assert_eq!((p.level, p.current_xp, p.next_level_xp), (164, Some(19_760), Some(20_000)));
+        let progress = p.level_progress().unwrap();
+        assert!((0.98..=0.99).contains(&progress), "{progress}");
+    }
+
+    #[test]
+    fn clan_membership_is_read_whole() {
+        let p = profile(RANKED_PROFILE_RESPONSE);
+        assert_eq!((p.clan_name.as_deref(), p.clan_tag.as_deref(), p.clan_member_rank), (Some("PolarisGG"), Some("PLRS"), Some(10)));
+        let expected = Stamp("2026-08-09T18:10:10+00:00".into()).unix_ticks();
+        assert_eq!(p.clan_joined_at.and_then(|s| s.unix_ticks()), expected);
+    }
+
+    #[test]
+    fn a_rated_profile_carries_its_rating_and_standing() {
+        let p = profile(RANKED_PROFILE_RESPONSE);
+        assert_eq!((p.rank, p.mmr, p.highest_rank, p.leaderboard_position), (Some(5), Some(1570), Some(6), Some(8_978)));
+        assert_eq!(p.current_season().unwrap().season, 18);
+    }
+
+    #[test]
+    fn a_profile_without_a_ban_field_is_not_banned() {
+        let p = profile(RANKED_PROFILE_RESPONSE);
+        assert!(!p.banned);
+        assert_eq!(p.ban_detail, None);
+    }
+
+    #[test]
+    fn a_clean_standing_ban_object_is_not_a_ban() {
+        // An ordinary account in clean standing answers with a ban object whose clock is at zero and
+        // whose type is not a ban. Presence of the field is not evidence.
+        let p = profile(REAL_PROFILE_RESPONSE);
+        assert!(!p.banned);
+        assert_eq!(p.ban_detail, None);
+    }
+
+    #[test]
+    fn a_running_ban_is_a_ban_and_says_how_long_is_left() {
+        let p = profile(BANNED_PROFILE_RESPONSE);
+        assert!(p.banned);
+        assert_eq!(p.ban_detail.as_deref(), Some("3h left"));
+    }
+}

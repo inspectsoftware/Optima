@@ -3,10 +3,14 @@
 
 pub mod abstractions;
 pub mod configuration;
+pub mod discord;
 pub mod error;
 pub mod ipc;
 pub mod json;
+pub mod linking;
 pub mod models;
+pub mod net;
+pub mod news;
 pub mod statistics;
 pub mod stats;
 pub mod text;
