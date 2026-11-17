@@ -1,9 +1,15 @@
 //! Optima's platform-free core: models, configuration and the logic of the 0.8.8 Optima.Core
 //! assembly, reading and writing the same files byte for byte.
 
+pub mod abstractions;
 pub mod configuration;
+pub mod error;
+pub mod ipc;
 pub mod json;
 pub mod models;
 pub mod statistics;
+pub mod stats;
 pub mod text;
 pub mod updates;
+
+pub use error::{Cancel, Error, Result};

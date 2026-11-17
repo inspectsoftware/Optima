@@ -535,6 +535,16 @@ stj_enum! {
     pub enum LaunchKind { Play, Watch, Benchmark }
 }
 
+/// One live ping result against one target.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NetworkQualitySample {
+    pub ping_ms: f64,
+    pub jitter_ms: f64,
+    pub packet_loss_pct: f64,
+    pub target: String,
+    pub is_reference_host: bool,
+}
+
 /// Whole-session network quality, kept with the session row.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct NetworkQualityStats {
@@ -615,3 +625,25 @@ pub struct PerRunComparison {
     pub is_underpowered: bool,
     pub verdict: String,
 }
+
+/// One Critical Ops match in history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchRecord {
+    pub id: i64,
+    pub session_id: Option<i64>,
+    pub started_at: Option<Stamp>,
+    pub mode: String,
+    pub result: String,
+    pub kills: Option<i64>,
+    pub deaths: Option<i64>,
+    pub assists: Option<i64>,
+    pub map: Option<String>,
+    /// "manual" unless a reader found it.
+    pub source: String,
+    pub note: Option<String>,
+}
+
+mod system;
+mod tweaks;
+pub use system::*;
+pub use tweaks::*;

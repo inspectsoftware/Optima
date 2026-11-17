@@ -339,6 +339,41 @@ impl Stamp {
     }
 }
 
+impl Stamp {
+    /// `DateTimeOffset.UtcNow` as .NET writes it.
+    pub fn now() -> Self {
+        Self::from_unix_ticks(unix_ticks_now())
+    }
+
+    /// A UTC instant as .NET writes it: "2026-11-13T13:55:42.0668597+00:00", the fraction without
+    /// trailing zeros and left out when zero.
+    pub fn from_unix_ticks(ticks: i64) -> Self {
+        let (seconds, fraction) = (ticks.div_euclid(10_000_000), ticks.rem_euclid(10_000_000));
+        let (days, secs) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
+        // Civil from days (Howard Hinnant's algorithm).
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = doy - (153 * mp + 2) / 5 + 1;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 };
+        let year = yoe + era * 400 + i64::from(month <= 2);
+        let mut text = format!(
+            "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}",
+            secs / 3600,
+            secs % 3600 / 60,
+            secs % 60
+        );
+        if fraction > 0 {
+            text.push_str(format!(".{fraction:07}").trim_end_matches('0'));
+        }
+        text.push_str("+00:00");
+        Self(text)
+    }
+}
+
 /// Now as 100 ns ticks since 1970-01-01 UTC.
 pub fn unix_ticks_now() -> i64 {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
@@ -384,5 +419,13 @@ mod tests {
         assert_eq!(t("2026-11-13T10:00:00.5-05:00"), Some((1_794_528_000 + 15 * 3600) * 10_000_000 + 5_000_000));
         assert_eq!(t("2026-11-13T00:00:00Z"), Some(1_794_528_000 * 10_000_000));
         assert_eq!(t("13/11/2026"), None);
+    }
+
+    #[test]
+    fn stamps_are_written_as_dotnet_writes_utc_dates() {
+        for s in ["2026-11-13T13:55:42.0668597+00:00", "2026-11-13T00:00:00+00:00", "1999-02-28T23:59:59.5+00:00", "2000-02-29T12:00:00.0000001+00:00"] {
+            assert_eq!(Stamp::from_unix_ticks(Stamp(s.into()).unix_ticks().unwrap()).0, s);
+        }
+        assert!(Stamp::now().unix_ticks().is_some());
     }
 }
