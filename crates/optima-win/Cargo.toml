@@ -8,7 +8,37 @@ publish = false
 [dependencies]
 optima-core = { path = "../optima-core" }
 tracing.workspace = true
+# The display topology snapshot is base64 of the raw CCD structs, as 0.8.8 wrote it.
+base64.workspace = true
+# The tweak backups keep their order, as the Dictionary 0.8.8 wrote them did.
+indexmap.workspace = true
+# LnkShortcutResolver's URI scan.
+regex.workspace = true
+# Rows of the WMI queries.
+serde.workspace = true
+# The WMI classes (processor, graphics cards, Windows, optional features, Device Guard, PnP): COM,
+# VARIANT and SAFEARRAY handling done once, instead of by hand here.
+wmi = { version = "0.18", default-features = false }
 # Win32 calls. Each module adds the features it needs; keep the list sorted.
 windows = { workspace = true, features = [
+    "Win32_Devices_Display",
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_EventLog",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
