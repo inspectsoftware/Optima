@@ -4,4 +4,6 @@
 pub mod configuration;
 pub mod json;
 pub mod models;
+pub mod statistics;
 pub mod text;
+pub mod updates;

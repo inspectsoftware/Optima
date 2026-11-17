@@ -511,3 +511,107 @@ impl LaunchProfile {
         }
     }
 }
+
+/// Aggregated frametime statistics for a session or benchmark run.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SessionStats {
+    pub average_fps: f64,
+    pub one_percent_low_fps: f64,
+    pub point_one_percent_low_fps: f64,
+    pub average_frametime_ms: f64,
+    pub p95_frametime_ms: f64,
+    pub p99_frametime_ms: f64,
+    pub sample_count: i32,
+}
+
+impl SessionStats {
+    pub fn has_data(&self) -> bool {
+        self.sample_count > 0
+    }
+}
+
+stj_enum! {
+    /// How a session was started.
+    pub enum LaunchKind { Play, Watch, Benchmark }
+}
+
+/// Whole-session network quality, kept with the session row.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct NetworkQualityStats {
+    pub average_ping_ms: f64,
+    pub jitter_ms: f64,
+    pub packet_loss_pct: f64,
+    pub sample_count: i32,
+}
+
+impl NetworkQualityStats {
+    pub fn has_data(&self) -> bool {
+        self.sample_count > 0
+    }
+}
+
+/// A completed session in history.
+// shortcut: StatsDelta, StatsBaseline and Boost join this record with the Stats and Boost modules.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionRecord {
+    pub id: i64,
+    pub profile_name: String,
+    pub game_package_id: String,
+    pub started_at: Option<Stamp>,
+    pub duration: std::time::Duration,
+    pub stats: SessionStats,
+    pub fps_samples: Vec<f64>,
+    pub tweak_ids: Vec<String>,
+    pub profile_hash: String,
+    pub launch_kind: LaunchKind,
+    pub network: Option<NetworkQualityStats>,
+    pub game_version: Option<String>,
+}
+
+impl SessionRecord {
+    pub fn new(profile_name: &str, game_package_id: &str) -> Self {
+        Self {
+            id: 0,
+            profile_name: profile_name.into(),
+            game_package_id: game_package_id.into(),
+            started_at: None,
+            duration: std::time::Duration::ZERO,
+            stats: SessionStats::default(),
+            fps_samples: Vec::new(),
+            tweak_ids: Vec::new(),
+            profile_hash: String::new(),
+            launch_kind: LaunchKind::Play,
+            network: None,
+            game_version: None,
+        }
+    }
+}
+
+/// Result of comparing two groups of sessions (benchmark mode).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BenchmarkComparison {
+    pub profile_a: String,
+    pub profile_b: String,
+    pub stats_a: SessionStats,
+    pub stats_b: SessionStats,
+    pub average_fps_delta: f64,
+    pub is_statistically_meaningful: bool,
+    pub verdict: String,
+}
+
+/// Per-run benchmark result: each completed run's average FPS is one observation.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PerRunComparison {
+    pub profile_a: String,
+    pub profile_b: String,
+    pub runs_a: i32,
+    pub runs_b: i32,
+    pub mean_fps_a: f64,
+    pub mean_fps_b: f64,
+    pub average_fps_delta: f64,
+    pub t_statistic: f64,
+    pub degrees_of_freedom: f64,
+    pub is_statistically_meaningful: bool,
+    pub is_underpowered: bool,
+    pub verdict: String,
+}

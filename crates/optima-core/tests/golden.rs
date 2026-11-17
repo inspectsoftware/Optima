@@ -61,6 +61,185 @@ fn a_populated_config_and_profiles_load_and_save_unchanged() {
     same(&json::to_indented(&read), &profiles, "populated-profiles.json");
 }
 
+/// SessionStats as the golden writer put it (JsonStore's camelCase).
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct Stats {
+    average_fps: f64,
+    one_percent_low_fps: f64,
+    point_one_percent_low_fps: f64,
+    average_frametime_ms: f64,
+    p95_frametime_ms: f64,
+    p99_frametime_ms: f64,
+    sample_count: i32,
+    has_data: bool,
+}
+
+impl Stats {
+    fn of(s: &optima_core::models::SessionStats) -> Self {
+        Self {
+            average_fps: s.average_fps,
+            one_percent_low_fps: s.one_percent_low_fps,
+            point_one_percent_low_fps: s.point_one_percent_low_fps,
+            average_frametime_ms: s.average_frametime_ms,
+            p95_frametime_ms: s.p95_frametime_ms,
+            p99_frametime_ms: s.p99_frametime_ms,
+            sample_count: s.sample_count,
+            has_data: s.has_data(),
+        }
+    }
+
+    fn back(&self) -> optima_core::models::SessionStats {
+        optima_core::models::SessionStats {
+            average_fps: self.average_fps,
+            one_percent_low_fps: self.one_percent_low_fps,
+            point_one_percent_low_fps: self.point_one_percent_low_fps,
+            average_frametime_ms: self.average_frametime_ms,
+            p95_frametime_ms: self.p95_frametime_ms,
+            p99_frametime_ms: self.p99_frametime_ms,
+            sample_count: self.sample_count,
+        }
+    }
+}
+
+#[test]
+fn frametime_statistics_match_0_8_8_exactly() {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Case {
+        case: String,
+        frametimes_ms: Vec<f64>,
+        stats: Stats,
+    }
+    let cases: Vec<Case> = json::from_slice(&golden("frametime-stats.json")).unwrap().unwrap();
+    assert!(cases.len() >= 7);
+    for c in cases {
+        assert_eq!(Stats::of(&optima_core::statistics::frametime_stats(&c.frametimes_ms)), c.stats, "{}", c.case);
+    }
+}
+
+#[test]
+fn benchmark_verdicts_match_0_8_8_exactly() {
+    use optima_core::models::SessionRecord;
+    use optima_core::statistics::{compare, compare_per_run};
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Session {
+        profile_name: String,
+        fps_samples: Vec<f64>,
+        stats: Stats,
+    }
+    #[derive(Deserialize, Debug, PartialEq)]
+    #[serde(rename_all = "camelCase")]
+    struct Compare {
+        profile_a: String,
+        profile_b: String,
+        stats_a: Stats,
+        stats_b: Stats,
+        average_fps_delta: f64,
+        is_statistically_meaningful: bool,
+        verdict: String,
+    }
+    #[derive(Deserialize, Debug, PartialEq)]
+    #[serde(rename_all = "camelCase")]
+    struct PerRun {
+        profile_a: String,
+        profile_b: String,
+        runs_a: i32,
+        runs_b: i32,
+        mean_fps_a: f64,
+        mean_fps_b: f64,
+        average_fps_delta: f64,
+        t_statistic: f64,
+        degrees_of_freedom: f64,
+        is_statistically_meaningful: bool,
+        is_underpowered: bool,
+        verdict: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Case {
+        case: String,
+        sessions_a: Vec<Session>,
+        sessions_b: Vec<Session>,
+        compare: Compare,
+        per_run: PerRun,
+    }
+    let records = |s: &[Session]| -> Vec<SessionRecord> {
+        s.iter()
+            .map(|s| SessionRecord {
+                fps_samples: s.fps_samples.clone(),
+                stats: s.stats.back(),
+                ..SessionRecord::new(&s.profile_name, "com.criticalforce.criticalops")
+            })
+            .collect()
+    };
+    let cases: Vec<Case> = json::from_slice(&golden("benchmark.json")).unwrap().unwrap();
+    assert!(cases.len() >= 5);
+    for c in cases {
+        let (a, b) = (records(&c.sessions_a), records(&c.sessions_b));
+        let (name_a, name_b) = (&c.compare.profile_a, &c.compare.profile_b);
+        let got = compare(name_a, &a, name_b, &b);
+        let got = Compare {
+            profile_a: got.profile_a,
+            profile_b: got.profile_b,
+            stats_a: Stats::of(&got.stats_a),
+            stats_b: Stats::of(&got.stats_b),
+            average_fps_delta: got.average_fps_delta,
+            is_statistically_meaningful: got.is_statistically_meaningful,
+            verdict: got.verdict,
+        };
+        assert_eq!(got, c.compare, "{} (compare)", c.case);
+        let p = compare_per_run(name_a, &a, name_b, &b);
+        let got = PerRun {
+            profile_a: p.profile_a,
+            profile_b: p.profile_b,
+            runs_a: p.runs_a,
+            runs_b: p.runs_b,
+            mean_fps_a: p.mean_fps_a,
+            mean_fps_b: p.mean_fps_b,
+            average_fps_delta: p.average_fps_delta,
+            t_statistic: p.t_statistic,
+            degrees_of_freedom: p.degrees_of_freedom,
+            is_statistically_meaningful: p.is_statistically_meaningful,
+            is_underpowered: p.is_underpowered,
+            verdict: p.verdict,
+        };
+        assert_eq!(got, c.per_run, "{} (per run)", c.case);
+    }
+}
+
+#[test]
+fn update_signatures_verify_as_0_8_8_verifies_them() {
+    use optima_core::updates::{PUBLIC_KEY, Version, payload, verify};
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Golden {
+        public_key: String,
+        version: String,
+        setup_sha256_hex: String,
+        payload: String,
+        signature: String,
+        release_public_key: String,
+    }
+    let g: Golden = json::from_slice(&golden("update-signature.json")).unwrap().unwrap();
+    let hash: Vec<u8> = (0..g.setup_sha256_hex.len()).step_by(2).map(|i| u8::from_str_radix(&g.setup_sha256_hex[i..i + 2], 16).unwrap()).collect();
+    let version = Version::parse(&g.version).unwrap();
+
+    assert_eq!(String::from_utf8(payload(&hash, version)).unwrap(), g.payload);
+    assert!(verify(&hash, version, &g.signature, &g.public_key));
+    assert!(verify(&hash, version, &format!("  {}\n", g.signature), &g.public_key), "a signature file's whitespace is trimmed");
+    assert!(!verify(&hash, Version::new(0, 9, 1), &g.signature, &g.public_key), "another version");
+    let mut other = hash.clone();
+    other[0] ^= 1;
+    assert!(!verify(&other, version, &g.signature, &g.public_key), "another setup");
+    assert!(!verify(&hash, version, &g.signature, PUBLIC_KEY), "another key");
+    assert!(!verify(&hash, version, "not base64!", &g.public_key));
+    assert_eq!(PUBLIC_KEY, g.release_public_key);
+}
+
 /// The 0.8.8 data folder kept from stage 0 (gitignored; skipped where it is absent).
 #[test]
 fn the_0_8_8_data_folder_config_loads_and_saves_unchanged() {
