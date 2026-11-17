@@ -82,11 +82,11 @@ impl DiagnosticCheck for PowerPlanCheck {
 /// PowerPlanPolicy.ResolveNearest (Launch/PowerPlanPolicy.cs), which belongs to the launch module:
 /// the listed plan for the choice, or where Ultimate Performance cannot be had, High performance.
 /// Only a plan Windows lists can be the answer.
-fn resolve_nearest(kind: PowerPlanKind, listed: &[PowerScheme]) -> Option<Guid> {
+pub fn resolve_nearest(kind: PowerPlanKind, listed: &[PowerScheme]) -> Option<Guid> {
     resolve(kind, listed).or_else(|| (kind == PowerPlanKind::UltimatePerformance).then(|| resolve(PowerPlanKind::HighPerformance, listed)).flatten())
 }
 
-fn resolve(kind: PowerPlanKind, listed: &[PowerScheme]) -> Option<Guid> {
+pub fn resolve(kind: PowerPlanKind, listed: &[PowerScheme]) -> Option<Guid> {
     let guid = |text| Guid::parse(text).expect("well-known power plan GUID");
     let by_id = |id: Guid| listed.iter().any(|s| s.id == id).then_some(id);
     match kind {

@@ -4,3 +4,8 @@
 //! Tests that would change this PC (display modes, power plans, the registry, devices) are
 //! `#[ignore]`: run them only on purpose.
 #![cfg(windows)]
+
+pub mod launchers;
+pub mod native;
+pub mod probes;
+pub mod services;
