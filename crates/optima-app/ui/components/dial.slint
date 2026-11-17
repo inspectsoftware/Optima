@@ -1,0 +1,876 @@
+// Controls/BoostDial.cs: the BOOST master switch as a gear machine, drawn on a 400-unit square
+// scaled to the element. The timeline is optima_core::theming::boost_dial, reached through
+// DialMath (install_components!). It moves on the capped clock (a Timer at Motion.frame), only
+// while motion is on, and only for a click: a value that arrives from settings jumps.
+import { Theme, Motion } from "theme.slint";
+
+export struct PlateGeom {
+    shape: string,
+    seam: string,
+    crack: string,
+    bx: float,
+    by: float,
+    bw: float,
+    bh: float,
+    ox: float,
+    oy: float,
+    r1x: float,
+    r1y: float,
+    r2x: float,
+    r2y: float,
+}
+
+// Static geometry, built once in Rust (components::dial_geom).
+export global DialGeom {
+    in property <[PlateGeom]> plates;
+    in property <string> drive;   // centred on the origin
+    in property <string> small;   // centred on the origin
+    in property <string> nut;     // centred on the origin
+    in property <string> ticks;   // 400-unit square
+    in property <string> grille;  // 400-unit square
+    in property <string> focus-ring; // 400-unit square
+}
+
+// optima_core::theming::boost_dial::BoostDialFrame. label: 0 BOOST, 1 IGNITING, 2 ENGAGED, 3 COOLING.
+export struct DialFrame {
+    drive: float,
+    heat: float,
+    lit: float,
+    aura: float,
+    sparks: float,
+    embers: float,
+    flare: float,
+    shake-x: float,
+    shake-y: float,
+    particle: float,
+    label: int,
+    label-opacity: float,
+}
+
+// The timeline. mode: 0 Off, 1 Enabling, 2 On, 3 Disabling; t and ran in milliseconds.
+export global DialMath {
+    pure callback frame(int, float, float) -> DialFrame;
+    pure callback plate-out(int, float, int) -> float;
+    pure callback gear-heat(int, float, int) -> float;
+}
+
+// A circle in dial units.
+component Disc inherits Rectangle {
+    in property <length> u;
+    in property <float> cx;
+    in property <float> cy;
+    in property <float> r;
+    x: (self.cx - self.r) * self.u;
+    y: (self.cy - self.r) * self.u;
+    width: 2 * self.r * self.u;
+    height: 2 * self.r * self.u;
+    border-radius: self.r * self.u;
+}
+
+export component BoostDial {
+    // Boost is on (the setting). Flip it in answer to `toggle-requested`: the dial plays the
+    // change-over only for that, never for a value that arrives otherwise.
+    in property <bool> on;
+    // Critical Ops is on screen: the nameplate reads ENGAGED instead of ARMED.
+    in property <bool> engaged: true;
+    // Which of the six features are ticked, one bit each in the page's order: priority guard,
+    // memory cleaner, timer resolution, background programs, core parking, graphics adapter.
+    in property <int> armed-mask: 63;
+    // What a screen reader calls the switch.
+    in property <string> label: "Boost";
+    callback toggle-requested();
+
+    // 0 Off, 1 Enabling, 2 On, 3 Disabling
+    property <int> mode;
+    property <bool> animate-next;
+    property <duration> start;
+    property <duration> clock;
+    property <duration> held;
+    property <float> ran-ms;
+    property <bool> running: Motion.enabled;
+    property <length> u: min(self.width, self.height) / 400;
+    property <float> t: (root.clock - root.start) / 1ms;
+    property <DialFrame> f: DialMath.frame(root.mode, root.t, root.ran-ms);
+    // Fields that are constant at rest or while engaged read the frame only during a change-over,
+    // so in the steady states they do not depend on the clock and their elements are not redrawn.
+    property <bool> moving: root.mode == 1 || root.mode == 3;
+    property <float> lit: root.moving ? root.f.lit : (root.mode == 2 ? 1 : 0);
+    property <float> flare: root.mode == 1 ? root.f.flare : 0;
+    property <float> shake-x: root.mode == 1 ? root.f.shake-x : 0;
+    property <float> shake-y: root.mode == 1 ? root.f.shake-y : 0;
+    property <int> label-index: root.moving ? root.f.label : (root.mode == 2 ? 2 : 0);
+    property <float> label-opacity: root.moving ? root.f.label-opacity : 1;
+    property <float> sparks: root.moving ? root.f.sparks : (root.mode == 2 ? 1 : 0);
+    property <float> embers: root.moving ? root.f.embers : (root.mode == 2 ? 1 : 0);
+    property <float> hover: ta.has-hover ? 1 : 0;
+    animate hover { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    property <float> pilot: 0.22 * root.hover * (1 - root.lit);
+    property <bool> by-keyboard;
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    preferred-width: 320px;
+    preferred-height: 320px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.flip(); }
+    forward-focus: fs;
+
+    init => {
+        root.mode = root.on ? 2 : 0;
+        root.start = Motion.now();
+        root.clock = root.start;
+    }
+
+    changed on => {
+        if (root.animate-next && root.running) {
+            // The cool-down picks the gears up wherever the steady run had them.
+            root.ran-ms = root.mode == 2 ? root.t : 0;
+            root.mode = root.on ? 1 : 3;
+        } else {
+            root.mode = root.on ? 2 : 0;
+        }
+        root.start = Motion.now();
+        root.clock = root.start;
+        root.animate-next = false;
+    }
+
+    changed running => {
+        if (!root.running) {
+            // The run in flight ends where it was going, and the clock holds.
+            root.held = root.clock - root.start;
+            if (root.mode == 1) {
+                root.mode = 2;
+                root.held = 0;
+            } else if (root.mode == 3) {
+                root.mode = 0;
+                root.held = 0;
+            }
+        } else {
+            // The clock carries on from where it was let go, so the gears turn on instead of jumping.
+            root.clock = Motion.now();
+            root.start = root.clock - root.held;
+        }
+    }
+
+    // What a click does (for a host that drives the dial from elsewhere, e.g. a hotkey).
+    public function click() { root.flip(); }
+
+    function flip() {
+        // A click is ignored while a change-over is in flight.
+        if (root.mode == 1 || root.mode == 3) {
+            return;
+        }
+        root.animate-next = true;
+        root.toggle-requested();
+    }
+
+    pure function c01(x: float) -> float {
+        return max(0.0, min(1.0, x));
+    }
+
+    pure function e-out(x: float) -> float {
+        return 1 - Math.pow(1 - c01(x), 3);
+    }
+
+    pure function armed(k: int) -> bool {
+        return Math.mod(floor(root.armed-mask / Math.pow(2, k)), 2) == 1;
+    }
+
+    pure function gear-heat(k: int) -> float {
+        return armed(k) ? DialMath.gear-heat(root.mode, root.t, k) : 0;
+    }
+
+    pure function phase(ms: float, period: float) -> float {
+        // -1: not launched yet
+        return ms < 0 ? -1 : Math.mod(ms, period) / period;
+    }
+
+    pure function label-title(label: int) -> string {
+        if (label == 1) { return "IGNITING"; }
+        if (label == 2) { return root.engaged ? "ENGAGED" : "ARMED"; }
+        if (label == 3) { return "COOLING"; }
+        return "BOOST";
+    }
+
+    pure function label-sub(label: int) -> string {
+        if (label == 1) { return "spinning up"; }
+        if (label == 2) { return "click to stop"; }
+        if (label == 3) { return "putting it back"; }
+        return "click to engage";
+    }
+
+    // The capped clock: only while something moves and motion is on.
+    Timer {
+        interval: Motion.frame;
+        running: root.running && root.mode != 0;
+        triggered => {
+            root.clock = Motion.now();
+            if (root.mode == 1 && root.t >= 2400) {
+                // The steady run starts from the moment the ignition ended, not from this tick.
+                root.mode = 2;
+                root.start += 2400ms;
+            } else if (root.mode == 3 && root.t >= 900) {
+                root.mode = 0;
+            }
+        }
+    }
+
+    // Aura, behind and past the dial's box.
+    if min(1, root.f.aura + 0.5 * root.flare + root.pilot) > 0.004: Disc {
+        u: root.u;
+        cx: 200;
+        cy: 200;
+        r: 240;
+        opacity: min(1, root.f.aura + 0.5 * root.flare + root.pilot);
+        background: @radial-gradient(circle self.width / 2, #ff8c2866 0%, #e8b45a1f 62%, #e8b45a00 99%);
+    }
+
+    body := Rectangle {
+        x: root.shake-x * root.u;
+        y: root.shake-y * root.u;
+        width: root.width;
+        height: root.height;
+
+        // Backplate
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 210;
+            r: 190;
+            background: @radial-gradient(circle self.width / 2, #00000099 0%, #00000099 80%, #00000000 100%);
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 158;
+            background: @radial-gradient(circle self.width * 0.78 at self.width * 0.5 self.height * 0.4, #17191c 0%, #0b0c0e 70%);
+            border-width: 1px;
+            border-color: #23262a;
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 158;
+            background: @radial-gradient(circle self.width / 2, #00000000 74%, #0000008c 93%, #000000d9 100%);
+        }
+        Path {
+            width: 400 * root.u;
+            height: 400 * root.u;
+            viewbox-width: 400;
+            viewbox-height: 400;
+            commands: DialGeom.ticks;
+            stroke: #dce2e838;
+            stroke-width: 1.6 * root.u;
+        }
+
+        // Nine scrap plates: shadows and glows first, so no plate's shadow falls on a neighbour.
+        for p[k] in DialGeom.plates: Path {
+            property <float> out: DialMath.plate-out(root.mode, root.t, k) * 7;
+            x: (p.bx - 8 + p.ox * self.out) * root.u;
+            y: (p.by - 8 + p.oy * self.out + 4) * root.u;
+            width: (p.bw + 16) * root.u;
+            height: (p.bh + 16) * root.u;
+            viewbox-x: p.bx - 8;
+            viewbox-y: p.by - 8;
+            viewbox-width: p.bw + 16;
+            viewbox-height: p.bh + 16;
+            commands: p.shape;
+            fill: #00000080;
+            stroke: #0000001f;
+            stroke-width: 7 * root.u;
+            stroke-line-join: round;
+            opacity: 1 - 0.6 * root.lit;
+        }
+        if root.lit + root.flare > 0.004: Rectangle {
+            for p[k] in DialGeom.plates: Path {
+                property <float> out: DialMath.plate-out(root.mode, root.t, k) * 7;
+                x: (p.bx - 8 + p.ox * self.out) * root.u;
+                y: (p.by - 8 + p.oy * self.out) * root.u;
+                width: (p.bw + 16) * root.u;
+                height: (p.bh + 16) * root.u;
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.shape;
+                fill: #ff8c284d;
+                stroke: #ff8c2826;
+                stroke-width: 12 * root.u;
+                stroke-line-join: round;
+                opacity: min(1, 0.55 * root.lit + 0.6 * root.flare);
+            }
+        }
+        for p[k] in DialGeom.plates: Rectangle {
+            property <float> out: DialMath.plate-out(root.mode, root.t, k) * 7;
+            x: (p.bx - 8 + p.ox * self.out) * root.u;
+            y: (p.by - 8 + p.oy * self.out) * root.u;
+            width: (p.bw + 16) * root.u;
+            height: (p.bh + 16) * root.u;
+            Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.shape;
+                fill: @linear-gradient(135deg, #4d4640 0%, #26221f 40%, #574a3f 60%, #1f1c1a 100%);
+            }
+            if root.lit > 0.004: Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.shape;
+                opacity: root.lit;
+                fill: @linear-gradient(135deg, #6a7078 0%, #2d3136 40%, #4e545b 62%, #1c1f23 100%);
+            }
+            Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.shape;
+                fill: transparent;
+                stroke: #0a0a0a;
+                stroke-width: 1.4 * root.u;
+                stroke-line-join: round;
+            }
+            Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.seam;
+                fill: transparent;
+                stroke: #2e2a27;
+                stroke-width: 2 * root.u;
+                stroke-line-cap: round;
+            }
+            if root.lit > 0.004: Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.seam;
+                opacity: root.lit;
+                fill: transparent;
+                stroke: #ffb34738;
+                stroke-width: 7 * root.u;
+                stroke-line-cap: round;
+            }
+            if root.lit > 0.004: Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.seam;
+                opacity: root.lit;
+                fill: transparent;
+                stroke: #ffb347;
+                stroke-width: 2 * root.u;
+                stroke-line-cap: round;
+            }
+            Path {
+                viewbox-x: p.bx - 8;
+                viewbox-y: p.by - 8;
+                viewbox-width: p.bw + 16;
+                viewbox-height: p.bh + 16;
+                commands: p.crack;
+                fill: transparent;
+                stroke: #0a0a0a;
+                stroke-width: 1.2 * root.u;
+                stroke-line-cap: round;
+            }
+            Disc {
+                u: root.u;
+                cx: p.r1x - p.bx + 8;
+                cy: p.r1y - p.by + 8;
+                r: 3.4;
+                background: @linear-gradient(135deg, #dde2e7 0%, #7c848d 28%, #c3c9cf 50%, #565c63 74%, #a3aab1 100%);
+                border-width: 1 * root.u;
+                border-color: #0a0a0a;
+            }
+            Disc {
+                u: root.u;
+                cx: p.r2x - p.bx + 8;
+                cy: p.r2y - p.by + 8;
+                r: 3.4;
+                background: @linear-gradient(135deg, #dde2e7 0%, #7c848d 28%, #c3c9cf 50%, #565c63 74%, #a3aab1 100%);
+                border-width: 1 * root.u;
+                border-color: #0a0a0a;
+            }
+        }
+
+        // Six small gears, one per feature: shadow or glow discs, then the gear itself.
+        for k in 6: gear := Rectangle {
+            property <angle> at: (-90 + 60 * k) * 1deg;
+            property <float> cx: 200 + 122.7 * Math.cos(self.at);
+            property <float> cy: 200 + 122.7 * Math.sin(self.at);
+            property <float> hot: gear-heat(k);
+            property <bool> ticked: armed(k);
+            x: (self.cx - 46) * root.u;
+            y: (self.cy - 46) * root.u;
+            width: 92 * root.u;
+            height: 92 * root.u;
+
+            if 1 - gear.hot > 0.004: Disc {
+                u: root.u;
+                cx: 46;
+                cy: 49;
+                r: 42;
+                opacity: 1 - gear.hot;
+                background: @radial-gradient(circle self.width / 2, #000000b3 0%, #000000b3 78.6%, #00000050 86.1%, #00000015 93.6%, #00000000 100%);
+            }
+            if gear.hot > 0.004: Disc {
+                u: root.u;
+                cx: 46;
+                cy: 46;
+                r: 46;
+                opacity: gear.hot;
+                background: @radial-gradient(circle self.width / 2, #ff8c2899 0%, #ff8c2899 73.9%, #ff8c2845 83%, #ff8c2812 92.2%, #ff8c2800 100%);
+            }
+
+            Rectangle {
+                x: 6 * root.u;
+                y: 6 * root.u;
+                width: 80 * root.u;
+                height: 80 * root.u;
+                // The small gears turn at -3 times the drive gear, which keeps them in mesh.
+                transform-rotation: (-90 + 60 * k + 165 - 3 * root.f.drive) * 1deg;
+                transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+                Path {
+                    viewbox-x: -40;
+                    viewbox-y: -40;
+                    viewbox-width: 80;
+                    viewbox-height: 80;
+                    commands: DialGeom.small;
+                    fill-rule: evenodd;
+                    fill: gear.ticked
+                        ? @linear-gradient(135deg, #dde2e7 0%, #7c848d 28%, #c3c9cf 50%, #565c63 74%, #a3aab1 100%)
+                        : @linear-gradient(135deg, #7a5c4b 0%, #3e302a 35%, #634a3b 55%, #2c221e 80%, #50403a 100%);
+                    stroke: #0a0a0a;
+                    stroke-width: 1.1 * root.u;
+                    stroke-line-join: round;
+                }
+                if gear.hot > 0.004: Path {
+                    viewbox-x: -40;
+                    viewbox-y: -40;
+                    viewbox-width: 80;
+                    viewbox-height: 80;
+                    commands: DialGeom.small;
+                    fill-rule: evenodd;
+                    opacity: gear.hot;
+                    fill: @linear-gradient(135deg, #fce9ae 0%, #bf8a2e 30%, #f2c66c 52%, #85561a 76%, #d9a441 100%);
+                }
+                Disc {
+                    u: root.u;
+                    cx: 40;
+                    cy: 40;
+                    r: 21;
+                    background: transparent;
+                    border-width: 1px;
+                    border-color: #ffffff29;
+                }
+                Disc {
+                    u: root.u;
+                    cx: 40;
+                    cy: 40;
+                    r: 9.5;
+                    background: @linear-gradient(135deg, #6a7078 0%, #2d3136 40%, #4e545b 62%, #1c1f23 100%);
+                    border-width: 1 * root.u;
+                    border-color: #0a0a0a;
+                }
+                Path {
+                    viewbox-x: -40;
+                    viewbox-y: -40;
+                    viewbox-width: 80;
+                    viewbox-height: 80;
+                    commands: DialGeom.nut;
+                    fill: @linear-gradient(135deg, #dde2e7 0%, #7c848d 28%, #c3c9cf 50%, #565c63 74%, #a3aab1 100%);
+                    stroke: #0a0a0a;
+                    stroke-width: 0.8 * root.u;
+                }
+            }
+        }
+
+        // Drive gear
+        if 1 - 0.7 * root.lit > 0.004: Disc {
+            u: root.u;
+            cx: 200;
+            cy: 206;
+            r: 108;
+            opacity: 1 - 0.7 * root.lit;
+            background: @radial-gradient(circle self.width / 2, #000000cc 0%, #000000cc 87%, #0000005c 91.6%, #00000018 96.1%, #00000000 100%);
+        }
+        if root.lit + root.flare > 0.004: Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 110;
+            opacity: min(1, root.lit + root.flare);
+            background: @radial-gradient(circle self.width / 2, #ff8c2866 0%, #ff8c2866 86.4%, #ff8c282e 91.2%, #ff8c280c 95.9%, #ff8c2800 100%);
+        }
+        Path {
+            x: 100 * root.u;
+            y: 100 * root.u;
+            width: 200 * root.u;
+            height: 200 * root.u;
+            viewbox-x: -100;
+            viewbox-y: -100;
+            viewbox-width: 200;
+            viewbox-height: 200;
+            commands: DialGeom.drive;
+            fill-rule: evenodd;
+            fill: @linear-gradient(135deg, #dde2e7 0%, #7c848d 28%, #c3c9cf 50%, #565c63 74%, #a3aab1 100%);
+            stroke: #0a0a0a;
+            stroke-width: 1.3 * root.u;
+            stroke-line-join: round;
+            transform-rotation: root.f.drive * 1deg;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 82;
+            background: transparent;
+            border-width: 1px;
+            border-color: #ffffff33;
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 62;
+            background: transparent;
+            border-width: 2 * root.u;
+            border-color: #00000099;
+        }
+
+        // Sparks off every mesh where a ticked gear is hot.
+        if root.sparks > 0.004: Rectangle {
+            for s in 18: spark := Rectangle {
+                property <int> k: floor(s / 3);
+                property <int> j: Math.mod(s, 3);
+                property <float> life: phase(root.f.particle - 210 * self.j - 70 * self.k, 550 + 150 * self.j);
+                property <float> level: self.life < 0 ? 0 : root.sparks * gear-heat(self.k) * (1 - self.life);
+                property <angle> a: (-90 + 60 * self.k) * 1deg;
+                property <float> ax: -Math.sin(self.a) * (30 + 14 * self.j) + Math.cos(self.a) * (10 + 7 * self.j);
+                property <float> ay: Math.cos(self.a) * (30 + 14 * self.j) + Math.sin(self.a) * (10 + 7 * self.j) - 4 * self.j;
+                property <float> mx: 200 + Math.cos(self.a) * 92;
+                property <float> my: 200 + Math.sin(self.a) * 92;
+                property <float> hx: self.mx + self.ax * e-out(self.life);
+                property <float> hy: self.my + self.ay * e-out(self.life);
+                property <float> tx: self.mx + self.ax * e-out(self.life - 0.12);
+                property <float> ty: self.my + self.ay * e-out(self.life - 0.12);
+                width: 400 * root.u;
+                height: 400 * root.u;
+                visible: self.level > 0.004;
+                // Opacity on each leaf, not on this container: a container with opacity below 1 is
+                // drawn through an offscreen layer, 18 sparks = 18 layers per frame.
+                Path {
+                    opacity: spark.level;
+                    viewbox-width: 400;
+                    viewbox-height: 400;
+                    stroke: #ff4a0059;
+                    stroke-width: 7 * root.u;
+                    stroke-line-cap: round;
+                    MoveTo { x: spark.tx; y: spark.ty; }
+                    LineTo { x: spark.hx; y: spark.hy; }
+                }
+                Path {
+                    opacity: spark.level;
+                    viewbox-width: 400;
+                    viewbox-height: 400;
+                    stroke: #ff7a10d9;
+                    stroke-width: 3.6 * root.u;
+                    stroke-line-cap: round;
+                    MoveTo { x: spark.tx; y: spark.ty; }
+                    LineTo { x: spark.hx; y: spark.hy; }
+                }
+                Path {
+                    opacity: spark.level;
+                    viewbox-width: 400;
+                    viewbox-height: 400;
+                    stroke: #fff1d0;
+                    stroke-width: 1.5 * root.u;
+                    stroke-line-cap: round;
+                    MoveTo { x: spark.tx; y: spark.ty; }
+                    LineTo { x: spark.hx; y: spark.hy; }
+                }
+            }
+        }
+
+        // Hub and furnace
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 206;
+            r: 78;
+            background: @radial-gradient(circle self.width / 2, #000000bf 0%, #000000bf 72%, #00000000 100%);
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 61;
+            background: @radial-gradient(circle self.width * 0.97 at self.width * 0.35 self.height * 0.28, #d3d8dd 0%, #737a81 42%, #2f3338 82%);
+            border-width: 2 * root.u;
+            border-color: #0a0a0a;
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200.5;
+            r: 59;
+            background: transparent;
+            border-width: 1.2 * root.u;
+            border-color: #ffffff40;
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 43;
+            background: #120804;
+        }
+        if max(root.f.heat, root.pilot) > 0.004: Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 43;
+            opacity: max(root.f.heat, root.pilot);
+            background: @radial-gradient(circle self.width * 0.796 at self.width * 0.5 self.height * 0.62, #fff4d6 0%, #ffb347 28%, #ff6a1a 56%, #5a1a00 84%);
+        }
+        if root.flare > 0.004: Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 43;
+            opacity: root.flare;
+            background: @radial-gradient(circle self.width * 0.6 at self.width * 0.5 self.height * 0.55, #fffffff2 0%, #ffe9b899 45%, #ffb34700 100%);
+        }
+        Path {
+            width: 400 * root.u;
+            height: 400 * root.u;
+            viewbox-width: 400;
+            viewbox-height: 400;
+            commands: DialGeom.grille;
+            fill: #0e0e0eeb;
+        }
+        Disc {
+            u: root.u;
+            cx: 200;
+            cy: 200;
+            r: 44;
+            background: @radial-gradient(circle self.width / 2, #00000000 68%, #000000d9 100%);
+            border-width: 2 * root.u;
+            border-color: #0a0a0a;
+        }
+        for i in 8: Rectangle {
+            property <angle> a: (i * 45 + 22.5) * 1deg;
+            Disc {
+                u: root.u;
+                cx: 200 + 52.5 * Math.cos(parent.a);
+                cy: 201 + 52.5 * Math.sin(parent.a);
+                r: 3.6;
+                background: #0000008c;
+            }
+            Disc {
+                u: root.u;
+                cx: 200 + 52.5 * Math.cos(parent.a);
+                cy: 200 + 52.5 * Math.sin(parent.a);
+                r: 3.5;
+                background: @radial-gradient(circle self.width * 0.955 at self.width * 0.35 self.height * 0.3, #f0f3f5 0%, #6b7279 60%, #2a2d31 100%);
+            }
+        }
+
+        // Nameplate
+        Rectangle {
+            x: 140 * root.u;
+            y: 187 * root.u;
+            width: 120 * root.u;
+            height: 32 * root.u;
+            border-radius: 3 * root.u;
+            background: #00000066;
+        }
+        Rectangle {
+            x: 140 * root.u;
+            y: 184 * root.u;
+            width: 120 * root.u;
+            height: 32 * root.u;
+            border-radius: 3 * root.u;
+            background: @linear-gradient(180deg, #e2e6ea 0%, #9aa1a8 48%, #6e757c 52%, #b9bfc5 100%);
+            border-width: 1 * root.u;
+            border-color: #0a0a0a;
+        }
+        Rectangle {
+            x: 142 * root.u;
+            y: 185 * root.u;
+            width: 116 * root.u;
+            height: 1 * root.u;
+            background: #ffffff99;
+        }
+        Disc {
+            u: root.u;
+            cx: 149;
+            cy: 200;
+            r: 3;
+            background: @radial-gradient(circle self.width * 0.955 at self.width * 0.35 self.height * 0.3, #ffffff 0%, #6b7279 60%, #2a2d31 100%);
+        }
+        Disc {
+            u: root.u;
+            cx: 251;
+            cy: 200;
+            r: 3;
+            background: @radial-gradient(circle self.width * 0.955 at self.width * 0.35 self.height * 0.3, #ffffff 0%, #6b7279 60%, #2a2d31 100%);
+        }
+
+        // The lettering: stamped cold, running molten hot. Opacity on each text (leaves).
+        if root.lit < 0.996: Text {
+            x: 0;
+            y: 201 * root.u - self.height / 2;
+            width: 400 * root.u;
+            horizontal-alignment: center;
+            text: label-title(root.label-index);
+            font-family: Theme.font-body;
+            font-weight: 700;
+            font-size: 17 * root.u;
+            letter-spacing: 1.7 * root.u;
+            color: #ffffff8c;
+            opacity: root.label-opacity * (1 - root.lit);
+        }
+        if root.lit < 0.996: Text {
+            x: 0;
+            y: 200 * root.u - self.height / 2;
+            width: 400 * root.u;
+            horizontal-alignment: center;
+            text: label-title(root.label-index);
+            font-family: Theme.font-body;
+            font-weight: 700;
+            font-size: 17 * root.u;
+            letter-spacing: 1.7 * root.u;
+            color: #2a2d31;
+            opacity: root.label-opacity * (1 - root.lit);
+        }
+        if root.lit > 0.004: Text {
+            x: 0;
+            y: 201 * root.u - self.height / 2;
+            width: 400 * root.u;
+            horizontal-alignment: center;
+            text: label-title(root.label-index);
+            font-family: Theme.font-body;
+            font-weight: 700;
+            font-size: 17 * root.u;
+            letter-spacing: 1.7 * root.u;
+            color: #3a1a00;
+            opacity: root.label-opacity * root.lit;
+        }
+        if root.lit > 0.004: Text {
+            x: 0;
+            y: 200 * root.u - self.height / 2;
+            width: 400 * root.u;
+            horizontal-alignment: center;
+            text: label-title(root.label-index);
+            font-family: Theme.font-body;
+            font-weight: 700;
+            font-size: 17 * root.u;
+            letter-spacing: 1.7 * root.u;
+            color: #ff8a1a;
+            opacity: root.label-opacity * root.lit;
+        }
+        Text {
+            x: 0;
+            y: 227 * root.u;
+            width: 400 * root.u;
+            horizontal-alignment: center;
+            text: label-sub(root.label-index);
+            font-family: Theme.font-mono;
+            font-size: 9.5 * root.u;
+            letter-spacing: 0.38 * root.u;
+            color: #000000d9;
+            opacity: root.label-opacity;
+        }
+        Text {
+            x: 0;
+            y: 226 * root.u;
+            width: 400 * root.u;
+            horizontal-alignment: center;
+            text: label-sub(root.label-index);
+            font-family: Theme.font-mono;
+            font-size: 9.5 * root.u;
+            letter-spacing: 0.38 * root.u;
+            color: #f2e6d2;
+            opacity: root.label-opacity;
+        }
+
+        // Embers drifting up from the furnace.
+        if root.embers > 0.004: Rectangle {
+            for i in 14: Rectangle {
+                property <float> life: phase(root.f.particle - 310 * i, 2200 + Math.mod(i, 4) * 400);
+                property <float> rise: e-out(self.life);
+                property <float> size: Math.mod(i, 3) == 0 ? 4 : 2.5;
+                property <float> cx: 96 + Math.mod(i * 53, 210) + self.size / 2 + (Math.mod(i, 5) - 2) * 9 * self.rise;
+                property <float> cy: 250 + Math.mod(i * 29, 80) + self.size / 2 - 110 * self.rise;
+                property <float> glow: self.life < 0.15 ? self.life / 0.15 : 1 - (self.life - 0.15) / 0.85;
+                property <float> level: root.embers * max(0, self.glow);
+                visible: self.life >= 0;
+                Disc {
+                    u: root.u;
+                    cx: parent.cx;
+                    cy: parent.cy;
+                    r: parent.size * 1.4;
+                    opacity: parent.level;
+                    background: #ff7a1a59;
+                }
+                Disc {
+                    u: root.u;
+                    cx: parent.cx;
+                    cy: parent.cy;
+                    r: parent.size / 2;
+                    opacity: parent.level;
+                    background: #ffb347;
+                }
+            }
+        }
+
+        // Keyboard focus: a dashed chalk ring on the dark rim, light in either theme.
+        if root.by-keyboard && fs.has-focus: Path {
+            width: 400 * root.u;
+            height: 400 * root.u;
+            viewbox-width: 400;
+            viewbox-height: 400;
+            commands: DialGeom.focus-ring;
+            stroke: #f2e6d2;
+            stroke-width: 2 * root.u;
+        }
+    }
+
+    fs := FocusScope {
+        focus-gained(reason) => { root.by-keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost(reason) => { root.by-keyboard = false; }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                // One press is one flip: a held key repeats, and each repeat would flip it again.
+                if (!event.repeat) {
+                    root.by-keyboard = true;
+                    root.flip();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => {
+                root.by-keyboard = false;
+                root.flip();
+            }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+// Controls/Sparkline.cs: one line over a soft fill, scaled to the series' min and max (or to
+// `minimum` / `maximum` when set), with a dot on the last sample. The paths are built in Rust
+// (components::spark through install_components!), in this element's own pixels.
+import { Theme } from "theme.slint";
+
+export struct SparkGeom {
+    line: string,
+    area: string,
+    last-x: float,
+    last-y: float,
+}
+
+export global Charts {
+    // values, width, height, has-minimum, minimum, has-maximum, maximum, revision
+    pure callback sparkline([float], length, length, bool, float, bool, float, int) -> SparkGeom;
+}
+
+export component Sparkline inherits Rectangle {
+    // Set a new model to redraw, or bump `revision` after changing the model in place.
+    in property <[float]> values;
+    in property <int> revision;
+    in property <color> stroke: Theme.accent;
+    in property <bool> has-minimum;
+    in property <float> minimum;
+    in property <bool> has-maximum;
+    in property <float> maximum;
+    property <SparkGeom> g: Charts.sparkline(root.values, root.width, root.height, root.has-minimum, root.minimum, root.has-maximum, root.maximum, root.revision);
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: 12px;
+    preferred-height: 44px;
+    clip: true;
+    accessible-role: image;
+
+    Path {
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        commands: root.g.area;
+        fill: @linear-gradient(180deg, root.stroke.with-alpha(0.3) 0%, root.stroke.with-alpha(0) 100%);
+    }
+    Path {
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        commands: root.g.line;
+        fill: transparent;
+        stroke: root.stroke;
+        stroke-width: 1.75px;
+        stroke-line-join: round;
+        stroke-line-cap: round;
+    }
+    if root.g.line != "": Rectangle {
+        x: root.g.last-x * 1px - 2.5px;
+        y: root.g.last-y * 1px - 2.5px;
+        width: 5px;
+        height: 5px;
+        border-radius: 2.5px;
+        background: root.stroke;
+    }
+}

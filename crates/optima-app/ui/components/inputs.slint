@@ -1,0 +1,660 @@
+// The input controls of Themes/Controls.xaml (CheckBox, the Switch style, TextBox, ComboBox,
+// Slider, Expander) and of the pages (SettingsView's Segmented, DebugView's strip of chips).
+import { Theme, Motion } from "theme.slint";
+import { ChamferShape, FocusRing, PopupPanel } from "glass.slint";
+import { Icon, Icons } from "icons.slint";
+import { ChipButton } from "buttons.slint";
+
+// Keyboard focus that came from the keyboard: what the focus ring shows.
+component KeyFocus inherits FocusScope {
+    out property <bool> by-keyboard;
+    out property <bool> ring: self.has-focus && self.by-keyboard;
+    focus-gained(reason) => { self.by-keyboard = reason == FocusReason.tab-navigation; }
+    focus-lost(reason) => { self.by-keyboard = false; }
+}
+
+// Style CheckBox: a 16 px cut box; ticked, the accent fills it and the mark appears.
+export component CheckBox {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    // A screen reader's name when there is no text (a row's label).
+    in property <string> label: root.text;
+    callback toggled(bool);
+    property <float> on: root.checked ? 1 : 0;
+    animate on { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: max(16px, lay.min-height);
+    min-width: lay.min-width;
+    preferred-width: lay.preferred-width;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.flip(); }
+    forward-focus: fs;
+
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+
+    lay := HorizontalLayout {
+        spacing: 9px;
+        box := Rectangle {
+            width: 16px;
+            height: 16px;
+            ChamferShape {
+                chamfer: Theme.chamfer-box;
+                inset: 0.5;
+                fill: root.enabled ? Theme.field : transparent;
+                stroke: !root.enabled ? Theme.hairline : (ta.has-hover ? Theme.accent : Theme.field-outline);
+                stroke-width: 1px;
+            }
+            if root.enabled && root.on > 0.004: ChamferShape {
+                chamfer: Theme.chamfer-box;
+                fill: Theme.accent;
+                opacity: root.on;
+            }
+            if root.on > 0.004: Icon {
+                symbol: Icons.check;
+                size: 12px;
+                thickness: 2.5;
+                color: root.enabled ? Theme.on-accent : Theme.text-muted;
+                opacity: root.on;
+            }
+            if fs.ring: FocusRing {
+                x: -3px;
+                y: -3px;
+                width: 22px;
+                height: 22px;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            font-family: Theme.font-body;
+            font-size: Theme.size-value;
+            color: root.enabled ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    fs := KeyFocus {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " ") {
+                if (!event.repeat) {
+                    root.flip();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+            clicked => { root.flip(); }
+        }
+    }
+}
+
+// Style Switch: a CheckBox drawn as an on/off switch, for settings rows (the label beside it is
+// optional; give `label` for screen readers when there is none).
+export component Switch {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <string> label: root.text;
+    callback toggled(bool);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: max(22px, lay.min-height);
+    min-width: lay.min-width;
+    preferred-width: lay.preferred-width;
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.flip(); }
+    forward-focus: fs;
+
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+
+    lay := HorizontalLayout {
+        spacing: 10px;
+        Rectangle {
+            width: 40px;
+            height: 22px;
+            // Track and knob are siblings, so the disabled dimming stays on leaves.
+            Rectangle {
+                border-radius: 11px;
+                border-width: 1px;
+                background: root.checked ? Theme.accent : Theme.field;
+                border-color: root.checked || (ta.has-hover && root.enabled) ? Theme.accent : Theme.hairline-strong;
+                opacity: root.enabled ? 1 : 0.4;
+            }
+            Rectangle {
+                x: root.checked ? parent.width - 3px - self.width : 3px;
+                animate x { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                background: root.checked ? Theme.on-accent : Theme.text-muted;
+                opacity: root.enabled ? 1 : 0.4;
+            }
+            if fs.ring: FocusRing {
+                x: -3px;
+                y: -3px;
+                width: 46px;
+                height: 28px;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            font-family: Theme.font-body;
+            font-size: Theme.size-value;
+            color: root.enabled ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    fs := KeyFocus {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " ") {
+                if (!event.repeat) {
+                    root.flip();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+            clicked => { root.flip(); }
+        }
+    }
+}
+
+// Style TextBox: a dark field with a hairline that brightens on hover and turns accent when
+// focused. Mono 12. Read-only drops the field and dims the text.
+export component TextBox {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> read-only <=> input.read-only;
+    in property <bool> enabled <=> input.enabled;
+    in property <InputType> input-type <=> input.input-type;
+    // A screen reader's name (the row's label).
+    in property <string> label;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    public function select-all() { input.select-all(); }
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: 32px;
+    min-width: 60px;
+    preferred-width: 200px;
+    preferred-height: max(32px, input.preferred-height + 12px);
+    forward-focus: input;
+
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    Rectangle {
+        background: root.read-only ? transparent : Theme.field;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.accent : (ta.has-hover ? Theme.hairline-strong : Theme.field-outline);
+    }
+    if root.text == "" && root.placeholder != "": Text {
+        x: 9px;
+        width: parent.width - 18px;
+        text: root.placeholder;
+        font-family: Theme.font-mono;
+        font-size: Theme.size-value;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: 9px;
+        width: parent.width - 18px;
+        height: parent.height;
+        font-family: Theme.font-mono;
+        font-size: Theme.size-value;
+        color: root.read-only ? Theme.text-secondary : (root.enabled ? Theme.text : Theme.text-muted);
+        selection-background-color: Theme.accent.with-alpha(0.35);
+        selection-foreground-color: Theme.text;
+        vertical-alignment: center;
+        single-line: true;
+        accessible-label: root.label;
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(self.text); }
+    }
+}
+
+// Style ComboBox: a field with a chevron; the list drops below in a raised cut panel. Closed and
+// focused, Up and Down change the choice; Space, Enter or Alt+Down open it.
+export component ComboBox {
+    in property <[string]> model;
+    in-out property <int> current-index: 0;
+    out property <string> current-value: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+    in property <bool> enabled: true;
+    in property <string> label;
+    in property <length> max-drop-height: 320px;
+    callback selected(int);
+    public function open() { popup.show(); }
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 32px;
+    min-width: 80px;
+    preferred-width: 200px;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.current-value;
+    accessible-enabled: root.enabled;
+    accessible-expandable: true;
+    accessible-expanded: popup.is-open;
+    accessible-action-default => { popup.show(); }
+    forward-focus: fs;
+
+    function choose(i: int) {
+        if (i >= 0 && i < root.model.length && i != root.current-index) {
+            root.current-index = i;
+            root.selected(i);
+        }
+    }
+
+    property <bool> lit: (ta.has-hover && root.enabled) || popup.is-open;
+    Rectangle {
+        background: Theme.field;
+        border-width: 1px;
+        border-color: popup.is-open ? Theme.accent : (ta.has-hover && root.enabled ? Theme.hairline-strong : Theme.field-outline);
+    }
+    Text {
+        x: 10px;
+        width: parent.width - 36px;
+        text: root.model.length == 0 ? "none" : root.current-value;
+        font-family: Theme.font-body;
+        font-size: Theme.size-value;
+        color: root.model.length == 0 || !root.enabled ? Theme.text-muted : Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Icon {
+        x: parent.width - 26px + (26px - self.width) / 2;
+        symbol: Icons.chevron-down;
+        size: 14px;
+        color: root.lit ? Theme.accent : Theme.text-muted;
+    }
+    if fs.ring: FocusRing {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+    }
+    fs := KeyFocus {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow) {
+                root.choose(root.current-index - 1);
+                return accept;
+            }
+            if (event.text == Key.DownArrow && !event.modifiers.alt) {
+                root.choose(root.current-index + 1);
+                return accept;
+            }
+            if (event.text == " " || event.text == Key.Return || event.text == Key.F4 || (event.text == Key.DownArrow && event.modifiers.alt)) {
+                popup.show();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+            clicked => { popup.show(); }
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 1px;
+        width: max(root.width, panel.preferred-width);
+        height: min(root.max-drop-height, root.model.length * 32px + 8px);
+        panel := PopupPanel {
+            width: parent.width;
+            height: parent.height;
+            Flickable {
+                content-height: items.preferred-height;
+                items := VerticalLayout {
+                    for item[i] in root.model: Rectangle {
+                        height: 32px;
+                        property <bool> chosen: i == root.current-index;
+                        accessible-role: list-item;
+                        accessible-label: item;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: self.chosen;
+                        background: row.has-hover ? Theme.glass-surface2 : transparent;
+                        Rectangle {
+                            x: 0;
+                            y: 1px;
+                            width: 2px;
+                            height: parent.height - 2px;
+                            background: row.has-hover || parent.chosen ? Theme.accent : transparent;
+                        }
+                        Text {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            text: item;
+                            font-family: Theme.font-body;
+                            font-size: Theme.size-value;
+                            color: parent.chosen ? Theme.accent : Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        row := TouchArea {
+                            mouse-cursor: MouseCursor.pointer;
+                            clicked => { root.choose(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Style Slider: a 4 px track, the part below the value in the accent, a 12x16 thumb.
+export component Slider {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in-out property <float> value: 0;
+    // Keyboard step (arrows); Page Up and Page Down move ten of them.
+    in property <float> step: 1;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback changed(float);
+    property <float> span: max(0.000001, root.maximum - root.minimum);
+    property <float> ratio: max(0, min(1, (root.value - root.minimum) / root.span));
+    property <length> travel: root.width - 12px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    height: 20px;
+    min-width: 60px;
+    preferred-width: 200px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value * 100) / 100;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => { root.set(root.value + root.step); }
+    accessible-action-decrement => { root.set(root.value - root.step); }
+    forward-focus: fs;
+
+    function set(v: float) {
+        let next = max(root.minimum, min(root.maximum, v));
+        if (next != root.value) {
+            root.value = next;
+            root.changed(next);
+        }
+    }
+
+    Rectangle {
+        y: (parent.height - 4px) / 2;
+        height: 4px;
+        background: Theme.glass-surface2;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - 4px) / 2;
+        height: 4px;
+        width: 6px + root.travel * root.ratio;
+        background: root.enabled ? Theme.accent : Theme.text-muted;
+    }
+    Rectangle {
+        x: root.travel * root.ratio;
+        y: (parent.height - 16px) / 2;
+        width: 12px;
+        height: 16px;
+        background: (ta.has-hover || ta.pressed) && root.enabled ? Theme.accent : Theme.text;
+    }
+    if fs.ring: FocusRing {
+        x: root.travel * root.ratio - 3px;
+        y: (root.height - 16px) / 2 - 3px;
+        width: 18px;
+        height: 22px;
+    }
+    fs := KeyFocus {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.set(root.value + root.step); return accept; }
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.set(root.value - root.step); return accept; }
+            if (event.text == Key.PageUp) { root.set(root.value + 10 * root.step); return accept; }
+            if (event.text == Key.PageDown) { root.set(root.value - 10 * root.step); return accept; }
+            if (event.text == Key.Home) { root.set(root.minimum); return accept; }
+            if (event.text == Key.End) { root.set(root.maximum); return accept; }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    fs.focus();
+                    root.set(root.minimum + root.span * max(0, min(1, (self.mouse-x - 6px) / max(1px, root.travel))));
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.set(root.minimum + root.span * max(0, min(1, (self.mouse-x - 6px) / max(1px, root.travel))));
+                }
+            }
+        }
+    }
+}
+
+// SettingsView's Segmented: a few options side by side in a hairline frame, the chosen one
+// filled with the accent. This is the app's radio group. Left and Right move the choice.
+export component Segmented {
+    in property <[string]> options;
+    in-out property <int> selected: 0;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback chose(int);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-width: lay.min-width + 2px;
+    preferred-width: lay.preferred-width + 2px;
+    height: 34px;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    forward-focus: fs;
+
+    function choose(i: int) {
+        if (i >= 0 && i < root.options.length && i != root.selected) {
+            root.selected = i;
+            root.chose(i);
+        }
+    }
+
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.hairline-strong;
+    }
+    fs := KeyFocus {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow) { root.choose(root.selected - 1); return accept; }
+            if (event.text == Key.RightArrow) { root.choose(root.selected + 1); return accept; }
+            return reject;
+        }
+        lay := HorizontalLayout {
+            x: 1px;
+            y: 1px;
+            height: 32px;
+            for option[i] in root.options: cell := Rectangle {
+                property <bool> chosen: i == root.selected;
+                accessible-role: radio-button;
+                accessible-label: option;
+                accessible-checkable: true;
+                accessible-checked: self.chosen;
+                accessible-action-default => { root.choose(i); }
+                horizontal-stretch: 0;
+                background: self.chosen ? Theme.accent : (seg.has-hover && root.enabled ? Theme.glass-surface1 : transparent);
+                min-width: t.preferred-width + 28px;
+                preferred-width: t.preferred-width + 28px;
+                t := Text {
+                    text: option;
+                    font-family: Theme.font-body;
+                    font-size: 12.5px;
+                    font-weight: parent.chosen ? 600 : 400;
+                    color: parent.chosen ? Theme.on-accent : (seg.has-hover && root.enabled ? Theme.text : Theme.text-secondary);
+                    vertical-alignment: center;
+                }
+                if fs.ring && cell.chosen: FocusRing {
+                    x: -3px;
+                    y: -3px;
+                    width: cell.width + 6px;
+                    height: cell.height + 6px;
+                }
+                seg := TouchArea {
+                    enabled: root.enabled;
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => {
+                        fs.focus();
+                        root.choose(i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// DebugView's tabs: a strip of chips, the open tab chosen, with a 2 px accent marker under it.
+// (WPF slid one marker between the chips; here the chosen chip's marker fades in.)
+export component TabStrip {
+    in property <[string]> tabs;
+    in property <[string]> tooltips;
+    in-out property <int> current: 0;
+    callback chose(int);
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    min-width: lay.min-width;
+    accessible-role: tab-list;
+    lay := HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        padding-bottom: 5px;
+        for tab[i] in root.tabs: ChipButton {
+            text: tab;
+            chosen: i == root.current;
+            tooltip: i < root.tooltips.length ? root.tooltips[i] : "";
+            accessible-role: AccessibleRole.tab;
+            accessible-item-selectable: true;
+            accessible-item-selected: self.chosen;
+            clicked => {
+                if (root.current != i) {
+                    root.current = i;
+                    root.chose(i);
+                }
+            }
+            Rectangle {
+                y: parent.height + 3px;
+                height: 2px;
+                background: Theme.accent;
+                opacity: parent.chosen ? 1 : 0;
+                animate opacity { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+            }
+        }
+    }
+}
+
+// Style Expander: a chevron that turns down and a header; the body shows under it, indented.
+export component Expander {
+    in-out property <bool> expanded;
+    in property <string> header;
+    callback toggled(bool);
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+
+    lay := VerticalLayout {
+        head := Rectangle {
+            accessible-role: button;
+            accessible-label: root.header;
+            accessible-expandable: true;
+            accessible-expanded: root.expanded;
+            accessible-action-default => { root.flip(); }
+            min-height: hl.min-height;
+            hl := HorizontalLayout {
+                padding-top: 3px;
+                padding-bottom: 3px;
+                spacing: 6px;
+                alignment: start;
+                Icon {
+                    symbol: Icons.chevron-right;
+                    size: 13px;
+                    color: root.expanded || hta.has-hover ? Theme.accent : Theme.text-muted;
+                    transform-rotation: root.expanded ? 90deg : 0deg;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    animate transform-rotation { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+                }
+                Text {
+                    text: root.header;
+                    font-family: Theme.font-body;
+                    font-size: Theme.size-value;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+            if hfs.ring: FocusRing {
+                x: -3px;
+                y: -3px;
+                width: hl.preferred-width + 6px;
+                height: parent.height + 6px;
+            }
+            hfs := KeyFocus {
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        if (!event.repeat) {
+                            root.flip();
+                        }
+                        return accept;
+                    }
+                    return reject;
+                }
+                hta := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.flip(); }
+                }
+            }
+        }
+        VerticalLayout {
+            visible: root.expanded;
+            height: root.expanded ? self.preferred-height : 0px;
+            padding-left: 19px;
+            padding-top: 4px;
+            padding-bottom: 6px;
+            @children
+        }
+    }
+
+    function flip() {
+        root.expanded = !root.expanded;
+        root.toggled(root.expanded);
+    }
+}

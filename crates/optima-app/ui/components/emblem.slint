@@ -1,0 +1,136 @@
+// Controls/RankEmblem.cs and the Optima mark of Controls/SplashSurface.cs.
+import { Theme } from "theme.slint";
+
+// The Critical Ops rank: the official media-kit icon for tiers 0 (calibrating) to 9 (elite ops),
+// in a 64:72 box `size` wide. Any other tier (-1: none) is the vector shield in the tier colour,
+// with the division chevrons (1-4) under it.
+export component RankEmblem {
+    in property <int> tier: -1;
+    in property <int> division: 0;
+    in property <color> tier-color: #757d88;
+    in property <length> size: 34px;
+    property <length> u: root.width / 64;
+    property <color> dark: root.tier-color.mix(#000000, 0.55);
+    property <color> motif: root.tier-color.mix(#ffffff, 0.45);
+    width: root.size;
+    height: root.size * 72 / 64;
+    accessible-role: image;
+
+    if root.tier >= 0 && root.tier <= 9: Image {
+        width: root.width;
+        height: root.height;
+        image-fit: contain;
+        source: root.tier == 0 ? @image-url("../assets/ranks/unranked.png")
+            : root.tier == 1 ? @image-url("../assets/ranks/iron.png")
+            : root.tier == 2 ? @image-url("../assets/ranks/bronze.png")
+            : root.tier == 3 ? @image-url("../assets/ranks/silver.png")
+            : root.tier == 4 ? @image-url("../assets/ranks/gold.png")
+            : root.tier == 5 ? @image-url("../assets/ranks/platinum.png")
+            : root.tier == 6 ? @image-url("../assets/ranks/diamond.png")
+            : root.tier == 7 ? @image-url("../assets/ranks/master.png")
+            : root.tier == 8 ? @image-url("../assets/ranks/specops.png")
+            : @image-url("../assets/ranks/elite.png");
+    }
+
+    if root.tier < 0 || root.tier > 9: Rectangle {
+        Path {
+            viewbox-width: 64;
+            viewbox-height: 72;
+            commands: "M6 4 L58 4 L58 34 C58 50 48 57 32 67 C16 57 6 50 6 34 Z";
+            fill: @linear-gradient(180deg, root.tier-color.mix(#ffffff, 0.62) 0%, root.dark 100%);
+            stroke: root.dark;
+            stroke-width: 3 * root.u;
+        }
+        Path {
+            viewbox-width: 64;
+            viewbox-height: 72;
+            commands: "M11 9 L53 9 L53 34 C53 50 43 57 32 67 C21 57 11 50 11 34 Z";
+            fill: #0e1013b4;
+            stroke: #000000;
+            stroke-width: 1 * root.u;
+        }
+        for i in min(4, max(0, root.division)): Path {
+            viewbox-width: 64;
+            viewbox-height: 72;
+            stroke: root.motif;
+            stroke-width: 3.4 * root.u;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            MoveTo { x: 19; y: 43 + i * 6.5; }
+            LineTo { x: 32; y: 47 + i * 6.5; }
+            LineTo { x: 45; y: 43 + i * 6.5; }
+        }
+    }
+}
+
+// The Optima mark (traced from the logo artwork: four blades round a turned square), drawn in a
+// 1000-unit square `size` wide. At rest it is whole; the splash animates it through the poses of
+// optima_core::theming::splash (blade offsets in logo units, opacities, flashes, square, turn, scale).
+// (The splash's band of light across the silver is not drawn: Slint cannot clip to a path.)
+export component OptimaMark {
+    in property <length> size: 150px;
+    in property <color> accent: Theme.accent;
+    in property <[float]> blade-offset: [0, 0, 0, 0];
+    in property <[float]> blade-opacity: [1, 1, 1, 1];
+    in property <[float]> blade-flash: [0, 0, 0, 0];
+    in property <float> square-scale: 1;
+    in property <float> square-rotation: 0;
+    in property <float> square-opacity: 1;
+    in property <float> rotation: 0;
+    in property <float> scale: 1;
+    property <length> u: root.size / 1000;
+    width: root.size;
+    height: root.size;
+    accessible-role: image;
+    accessible-label: "Optima";
+
+    Rectangle {
+        transform-rotation: root.rotation * 1deg;
+        transform-scale: root.scale;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+        if root.square-opacity > 0.004: Rectangle {
+            width: 310 * root.square-scale * root.u;
+            height: self.width;
+            x: (root.size - self.width) / 2;
+            y: (root.size - self.height) / 2;
+            background: @linear-gradient(135deg, #f4f5f7 0%, #b4b8c2 100%);
+            opacity: root.square-opacity;
+            transform-rotation: root.square-rotation * 1deg;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+        }
+        for blade[i] in [
+            { shape: "M368 208 L1072 208 L898 385 L898 350 L358 350 L178 398 Z", edge: "M402 350 L898 350", fx: 0.7071, fy: -0.7071 },
+            { shape: "M1051 333 L1051 888 L879 888 L879 495 Z", edge: "M879 495 L879 888", fx: 0.7071, fy: 0.7071 },
+            { shape: "M425 855 L425 888 L1051 888 L910 1040 L345 1040 L178 1105 Z", edge: "M425 888 L879 888", fx: -0.7071, fy: 0.7071 },
+            { shape: "M358 350 L402 350 L402 790 L205 985 L205 495 Z", edge: "M402 350 L402 790", fx: -0.7071, fy: -0.7071 },
+        ]: b := Rectangle {
+            property <float> offset: i < root.blade-offset.length ? root.blade-offset[i] : 0;
+            property <float> level: i < root.blade-opacity.length ? root.blade-opacity[i] : 1;
+            property <float> flash: i < root.blade-flash.length ? root.blade-flash[i] : 0;
+            x: blade.fx * self.offset * root.u;
+            y: blade.fy * self.offset * root.u;
+            width: root.size;
+            height: root.size;
+            if b.level > 0.004: Path {
+                viewbox-x: 142.5;
+                viewbox-y: 122;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                commands: blade.shape;
+                fill: @linear-gradient(135deg, #f4f5f7 0%, #b4b8c2 100%);
+                opacity: b.level;
+            }
+            if b.level * b.flash > 0.004: Path {
+                viewbox-x: 142.5;
+                viewbox-y: 122;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                commands: blade.edge;
+                stroke: root.accent;
+                stroke-width: 7 * root.u;
+                opacity: b.level * b.flash;
+            }
+        }
+    }
+}

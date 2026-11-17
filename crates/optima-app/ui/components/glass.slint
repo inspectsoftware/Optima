@@ -1,0 +1,371 @@
+// The vessels: Controls/ChamferBorder.cs, Controls/GlassPanel.cs (without its pixel shader) and the
+// container styles of Themes/Components.xaml (Section, GlassCard, Callout, Tile).
+import { Theme, Motion, Pointer } from "theme.slint";
+
+// ChamferBorder.BuildGeometry: top-left and bottom-right corners cut at 45 degrees.
+// `inset` pulls the outline in by half a stroke so a 1 px rim is not half clipped.
+export component ChamferShape inherits Path {
+    in property <length> chamfer: 10px;
+    in property <float> inset: 0;
+    property <float> w: self.width / 1px;
+    property <float> h: self.height / 1px;
+    property <float> c: max(0, min(root.chamfer / 1px, min(root.w, root.h) / 2));
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: root.w;
+    viewbox-height: root.h;
+    accessible-role: none;
+    MoveTo { x: root.c + root.inset; y: root.inset; }
+    LineTo { x: root.w - root.inset; y: root.inset; }
+    LineTo { x: root.w - root.inset; y: root.h - root.c - root.inset; }
+    LineTo { x: root.w - root.c - root.inset; y: root.h - root.inset; }
+    LineTo { x: root.inset; y: root.h - root.inset; }
+    LineTo { x: root.inset; y: root.c + root.inset; }
+    Close { }
+}
+
+// The lines a ChamferBorder draws over its ground: TopLine (along the top and the cut), BottomLine
+// (from the left edge to the cut corner) and LeadingEdge (2 px down the left side below the cut).
+// Transparent brushes draw nothing. Children are laid over it, filling it.
+export component ChamferLines {
+    in property <length> chamfer: 8px;
+    in property <brush> top-line: transparent;
+    in property <brush> bottom-line: transparent;
+    in property <brush> leading-edge: transparent;
+    property <length> c: max(0px, min(root.chamfer, min(root.width, root.height) / 2));
+    Rectangle {
+        x: root.c;
+        y: 0;
+        width: root.width - root.c;
+        height: 1px;
+        background: root.top-line;
+    }
+    Path {
+        x: 0;
+        y: 0;
+        width: root.c + 1px;
+        height: root.c + 1px;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: root.c / 1px + 1;
+        viewbox-height: root.c / 1px + 1;
+        stroke: root.top-line;
+        stroke-width: 1px;
+        MoveTo { x: 0.35; y: root.c / 1px; }
+        LineTo { x: root.c / 1px; y: 0.35; }
+    }
+    Rectangle {
+        x: 0;
+        y: root.height - 1px;
+        width: root.width - root.c;
+        height: 1px;
+        background: root.bottom-line;
+    }
+    Rectangle {
+        x: 0;
+        y: root.c;
+        width: 2px;
+        height: max(0px, root.height - root.c);
+        background: root.leading-edge;
+    }
+}
+
+// Controls/ChamferBorder.cs as a decorator: the cut ground, an optional outline, the three lines
+// and a padded column of children. (WPF also clipped the child to the cut; Slint clips to
+// rectangles only, so a child is not cut at the corners.)
+export component ChamferBorder {
+    in property <length> chamfer: 8px;
+    in property <brush> background: transparent;
+    in property <brush> outline: transparent;
+    in property <length> outline-width: 1px;
+    in property <brush> top-line: transparent;
+    in property <brush> bottom-line: transparent;
+    in property <brush> leading-edge: transparent;
+    in property <length> pad-left: 0px;
+    in property <length> pad-top: 0px;
+    in property <length> pad-right: 0px;
+    in property <length> pad-bottom: 0px;
+    in property <length> spacing: 0px;
+    vertical-stretch: 0;
+
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+
+    ChamferShape {
+        chamfer: root.chamfer;
+        inset: root.outline-width / 2px;
+        fill: root.background;
+        stroke: root.outline;
+        stroke-width: root.outline-width;
+    }
+    ChamferLines {
+        chamfer: root.chamfer;
+        top-line: root.top-line;
+        bottom-line: root.bottom-line;
+        leading-edge: root.leading-edge;
+    }
+    lay := VerticalLayout {
+        padding-left: root.pad-left;
+        padding-top: root.pad-top;
+        padding-right: root.pad-right;
+        padding-bottom: root.pad-bottom;
+        spacing: root.spacing;
+        @children
+    }
+}
+
+// Shadow.Popup under a cut panel (the shadow itself is rectangular: Slint shadows follow the
+// element's box, not a path).
+export component PopupPanel {
+    in property <length> chamfer: Theme.chamfer-control;
+    in property <length> pad-left: 4px;
+    in property <length> pad-top: 4px;
+    in property <length> pad-right: 4px;
+    in property <length> pad-bottom: 4px;
+    in property <brush> bottom-line: transparent;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+    Rectangle {
+        drop-shadow-color: Theme.popup-shadow;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 10px;
+        background: Theme.surface-raised;
+    }
+    ChamferShape {
+        chamfer: root.chamfer;
+        fill: Theme.surface-raised;
+    }
+    ChamferLines {
+        chamfer: root.chamfer;
+        top-line: Theme.glass-highlight;
+        bottom-line: root.bottom-line;
+    }
+    lay := VerticalLayout {
+        padding-left: root.pad-left;
+        padding-top: root.pad-top;
+        padding-right: root.pad-right;
+        padding-bottom: root.pad-bottom;
+        @children
+    }
+}
+
+// GlassPanel without its pixel shader (Effects/Glass.hlsl): a translucent tint with a top sheen,
+// a soft glow under the pointer, a rim that brightens on the side facing the pointer, the dark
+// bottom line and the chroma leading edge. No refraction, no blur, no rim chroma split.
+export component GlassPanel {
+    in property <length> chamfer: Theme.chamfer-strip;
+    in property <length> pad-left: 16px;
+    in property <length> pad-top: 12px;
+    in property <length> pad-right: 16px;
+    in property <length> pad-bottom: 14px;
+    in property <length> spacing: 0px;
+    in property <bool> leading-edge: true;
+    vertical-stretch: 0;
+    in property <bool> bottom-line: true;
+    // GlassPanel.Fill: an extra ground over the glass (a tinted card).
+    in property <brush> fill: transparent;
+
+    property <length> lx: Pointer.x - self.absolute-position.x;
+    property <length> ly: Pointer.y - self.absolute-position.y;
+    // Lit only near the pointer (60 px margin): if every panel followed the pointer, each mouse
+    // move would repaint every panel, which a CPU renderer pays for in full.
+    property <bool> near: Pointer.inside
+        && root.lx > -60px && root.lx < root.width + 60px
+        && root.ly > -60px && root.ly < root.height + 60px;
+    property <float> spec: (Motion.enabled && root.near) ? 1 : 0;
+    animate spec { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    // CSS angle that points from the panel centre at the pointer: the rim is brightest there.
+    property <angle> facing: atan2((root.lx - root.width / 2) / 1px, (root.height / 2 - root.ly) / 1px);
+
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+
+    ChamferShape {
+        chamfer: root.chamfer;
+        fill: Theme.glass-fill;
+    }
+    ChamferShape {
+        chamfer: root.chamfer;
+        fill: root.fill;
+    }
+
+    // The broad glow around the pointer (shader: Specular * 0.08 * exp(-d^2 / (0.1 w^2))).
+    if root.spec > 0.01: ChamferShape {
+        chamfer: root.chamfer;
+        opacity: root.spec;
+        fill: @radial-gradient(circle max(root.width, 300px) * 0.55 at root.lx root.ly, #ffffff1c 0%, #ffffff0a 40%, #ffffff00 100%);
+    }
+
+    // Rim: always a faint top sheen; facing the pointer it lights up.
+    ChamferShape {
+        chamfer: root.chamfer;
+        inset: 0.5;
+        fill: transparent;
+        stroke-width: 1px;
+        stroke: @linear-gradient(0deg, #ffffff0a 0%, #ffffff10 60%, #ffffff40 100%);
+    }
+    if root.spec > 0.01: ChamferShape {
+        chamfer: root.chamfer;
+        inset: 0.5;
+        fill: transparent;
+        opacity: root.spec;
+        stroke-width: 1px;
+        stroke: @linear-gradient(root.facing, #ffffff00 0%, #ffffff00 45%, #ffffff30 75%, #ffffffa0 100%);
+    }
+
+    ChamferLines {
+        chamfer: root.chamfer;
+        bottom-line: root.bottom-line ? Theme.strip-bottom : transparent;
+        leading-edge: root.leading-edge ? Theme.strip-edge : transparent;
+    }
+
+    lay := VerticalLayout {
+        padding-left: root.pad-left;
+        padding-top: root.pad-top;
+        padding-right: root.pad-right;
+        padding-bottom: root.pad-bottom;
+        spacing: root.spacing;
+        @children
+    }
+}
+
+// Components.xaml "Section" (a HeaderedContentControl): a glass strip with a header line, a tag
+// on its right and the content 10 px under it. Pages stack sections Theme.section-gap apart.
+export component Section inherits GlassPanel {
+    in property <string> header;
+    in property <string> tag;
+    // A tag that changes (live data) gets a fixed width: a text the layout measures re-runs the
+    // page layout on every change, and that repaints every panel on the page.
+    in property <length> tag-width: 0px;
+    pad-left: 18px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: root.header;
+            font-family: Theme.font-body;
+            font-size: Theme.size-label;
+            font-weight: 600;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.tag-width == 0 && root.tag != "": Text {
+            text: root.tag;
+            font-family: Theme.font-mono;
+            font-size: Theme.size-micro;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+        if root.tag-width > 0: Rectangle {
+            width: root.tag-width;
+            Text {
+                width: parent.width;
+                text: root.tag;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-micro;
+                color: Theme.text-muted;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Rectangle { height: 10px; }
+    @children
+}
+
+// Components.xaml GlassCard: the tile ground with a light top line.
+export component GlassCard inherits Rectangle {
+    in property <length> spacing: 0px;
+    vertical-stretch: 0;
+    background: Theme.tile;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+    Rectangle { y: 0; height: 1px; background: Theme.strip-top; }
+    lay := VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: root.spacing;
+        @children
+    }
+}
+
+// Components.xaml Callout (and Tile, with `compact`): the tile ground with a 2 px edge on the left.
+export component Callout inherits Rectangle {
+    in property <brush> edge: Theme.accent;
+    in property <bool> compact: false;
+    in property <length> spacing: 0px;
+    vertical-stretch: 0;
+    background: Theme.tile;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+    Rectangle { x: 0; width: 2px; background: root.edge; }
+    lay := VerticalLayout {
+        padding-left: root.compact ? 12px : 14px;
+        padding-right: root.compact ? 12px : 14px;
+        padding-top: root.compact ? 9px : 12px;
+        padding-bottom: root.compact ? 10px : 12px;
+        spacing: root.spacing;
+        @children
+    }
+}
+
+// Style ToolTip: the content of a tooltip. Slint's own Tooltip shows it on hover:
+//     Tooltip { TooltipCard { text: "..."; } }   (as a child of the element it explains)
+// Buttons take a `tooltip` string and do this themselves.
+export component TooltipCard {
+    in property <string> text;
+    max-width: 420px;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+    Rectangle {
+        drop-shadow-color: Theme.popup-shadow;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 10px;
+        background: Theme.surface-raised;
+    }
+    ChamferShape {
+        chamfer: Theme.chamfer-chip;
+        fill: Theme.surface-raised;
+    }
+    ChamferLines {
+        chamfer: Theme.chamfer-chip;
+        top-line: Theme.glass-highlight;
+    }
+    lay := VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 7px;
+        padding-bottom: 7px;
+        Text {
+            text: root.text;
+            font-family: Theme.font-body;
+            font-size: Theme.size-label;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+            max-width: 400px;
+        }
+    }
+}
+
+// Style Focus.Ring: a 1 px accent frame 3 px outside the control, at 70 %. Shown for keyboard
+// focus only. Place it with `x: -3px; y: -3px; width: <control> + 6px; height: <control> + 6px;`.
+export component FocusRing inherits Rectangle {
+    border-width: 1px;
+    border-color: Theme.accent.with-alpha(0.7);
+    background: transparent;
+}

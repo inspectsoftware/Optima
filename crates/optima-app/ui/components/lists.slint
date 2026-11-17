@@ -1,0 +1,190 @@
+// Scrolling and rows: the ScrollViewer/ScrollBar styles, ListBoxItem, and the ContextMenu/MenuItem
+// styles of Themes/Controls.xaml.
+import { Theme, Motion } from "theme.slint";
+import { PopupPanel, FocusRing } from "glass.slint";
+
+// Style ScrollBar (vertical): a 10 px lane, a thumb 4 px wide in its middle that lightens on hover
+// and turns accent while dragged; clicking the lane pages.
+component ScrollBar {
+    in-out property <length> value;   // the Flickable's content-y: 0 or below
+    in property <length> maximum;     // how far it scrolls
+    in property <length> page;        // the visible height
+    property <length> thumb-h: root.maximum <= 0 ? 0 : max(24px, root.height * root.page / (root.maximum + root.page));
+    property <length> thumb-y: root.maximum <= 0 ? 0 : (root.height - root.thumb-h) * (-root.value / root.maximum);
+    property <length> grab-y;
+    property <length> grab-value;
+    width: 10px;
+    visible: root.maximum > 0;
+
+    lane := TouchArea {
+        clicked => {
+            if (self.mouse-y < root.thumb-y) {
+                root.value = min(0px, root.value + root.page);
+            } else if (self.mouse-y > root.thumb-y + root.thumb-h) {
+                root.value = max(-root.maximum, root.value - root.page);
+            }
+        }
+    }
+    Rectangle {
+        x: 3px;
+        y: root.thumb-y;
+        width: 4px;
+        height: root.thumb-h;
+        background: thumb.pressed ? Theme.accent : (thumb.has-hover ? Theme.text-muted : Theme.hairline-strong);
+        thumb := TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    root.grab-y = self.absolute-position.y + self.mouse-y;
+                    root.grab-value = root.value;
+                }
+            }
+            moved => {
+                if (self.pressed && root.height > root.thumb-h) {
+                    let travel = self.absolute-position.y + self.mouse-y - root.grab-y;
+                    root.value = max(-root.maximum, min(0px, root.grab-value - travel * root.maximum / (root.height - root.thumb-h)));
+                }
+            }
+        }
+    }
+}
+
+// ScrollViewer: vertical only (PanningMode VerticalOnly), with the styled bar over its right edge.
+// The children are laid out as a column; give the column its own padding.
+export component ScrollView {
+    in-out property <length> content-y <=> fl.content-y;
+    out property <length> visible-height: fl.height;
+    in property <length> spacing: 0px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    min-height: 40px;
+
+    fl := Flickable {
+        content-height: max(self.height, col.preferred-height);
+        col := VerticalLayout {
+            // The bar has a lane of its own, as WPF's did, once there is something to scroll.
+            width: fl.width - (bar.visible ? bar.width : 0px);
+            spacing: root.spacing;
+            @children
+        }
+    }
+    bar := ScrollBar {
+        x: root.width - self.width;
+        height: root.height;
+        value <=> fl.content-y;
+        maximum: fl.content-height - fl.height;
+        page: fl.height;
+    }
+}
+
+// Style ListBoxItem: a row with a 2 px edge on its left; hover lights it, the selected row wears
+// Brush.Nav.Active and the accent edge. Put the row's content inside; `clicked` selects.
+export component ListRow {
+    in property <bool> selected;
+    in property <string> label;
+    callback clicked;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: lay.min-height + 2px;
+    preferred-height: lay.preferred-height + 2px;
+    min-width: lay.min-width;
+    accessible-role: list-item;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: fs;
+
+    Rectangle {
+        y: 1px;
+        height: parent.height - 2px;
+        background: root.selected ? Theme.nav-active : (ta.has-hover ? Theme.glass-surface1 : transparent);
+    }
+    Rectangle {
+        x: 0;
+        y: 1px;
+        width: 2px;
+        height: parent.height - 2px;
+        background: root.selected ? Theme.accent : transparent;
+    }
+    lay := HorizontalLayout {
+        y: 1px;
+        height: parent.height - 2px;
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        spacing: 8px;
+        @children
+    }
+    if fs.has-focus && fs.by-keyboard: FocusRing {
+        x: -3px;
+        y: -2px;
+        width: root.width + 6px;
+        height: root.height + 4px;
+    }
+    fs := FocusScope {
+        property <bool> by-keyboard;
+        focus-gained(reason) => { self.by-keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost(reason) => { self.by-keyboard = false; }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// Style ContextMenu: the raised cut panel of a menu (put MenuRows in it, inside a PopupWindow).
+export component MenuPanel inherits PopupPanel {
+    pad-left: 0px;
+    pad-right: 0px;
+    pad-top: 6px;
+    pad-bottom: 6px;
+    bottom-line: Theme.strip-bottom;
+    min-width: 190px;
+}
+
+// Style MenuItem: one entry of a menu; under the pointer it wears Brush.Nav.Active and the accent edge.
+export component MenuRow {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback activated;
+    horizontal-stretch: 1;
+    min-height: t.preferred-height + 14px;
+    preferred-height: t.preferred-height + 14px;
+    min-width: t.preferred-width + 30px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.activated(); }
+
+    Rectangle {
+        background: ta.has-hover && root.enabled ? Theme.nav-active : transparent;
+    }
+    Rectangle {
+        x: 0;
+        width: 2px;
+        background: ta.has-hover && root.enabled ? Theme.accent : transparent;
+    }
+    t := Text {
+        x: 14px;
+        width: parent.width - 28px;
+        text: root.text;
+        font-family: Theme.font-body;
+        font-size: Theme.size-value;
+        color: !root.enabled ? Theme.text-muted : (ta.has-hover ? Theme.text : Theme.text-secondary);
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.activated(); }
+    }
+}

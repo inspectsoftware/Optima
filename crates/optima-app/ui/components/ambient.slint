@@ -1,0 +1,61 @@
+// Controls/AmbientField.cs: the backdrop under everything, three pools of light tinted from the
+// accent and Brush.Grid's faint lines, fading out from the upper middle. Where the pools are comes
+// from Rust (components::ambient::Ambient, ambient_model!), set on a 30 Hz timer while a pour
+// runs and not at all in between: at rest nothing here is drawn again.
+import { Theme } from "theme.slint";
+
+// x, y: the centre as shares of the field; rx, ry: the half-axes as shares; color with its alpha.
+export struct AmbientPool {
+    x: float,
+    y: float,
+    rx: float,
+    ry: float,
+    color: color,
+}
+
+export component AmbientField inherits Rectangle {
+    in property <[AmbientPool]> pools;
+    in property <bool> draw-grid: true;
+    in property <color> grid-color: Theme.grid-line;
+    accessible-role: none;
+
+    for p[i] in root.pools: Rectangle {
+        // An ellipse: a circle of the wider half-axis, squeezed along the other.
+        property <length> rx: root.width * p.rx;
+        property <length> ry: root.height * p.ry;
+        property <length> r: max(self.rx, self.ry);
+        x: root.width * p.x - self.r;
+        y: root.height * p.y - self.r;
+        width: 2 * self.r;
+        height: 2 * self.r;
+        background: @radial-gradient(circle self.width / 2, p.color 0%, p.color.with-alpha(0) 100%);
+        transform-scale-x: self.rx / self.r;
+        transform-scale-y: self.ry / self.r;
+        // The first pool lies at a slant, as the accent band always has.
+        transform-rotation: i == 0 ? -14deg : 0deg;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+    }
+
+    // The 48 px grid under a radial fade centred at (0.5, 0.4), radius 0.75 of the box: each
+    // line fades along itself and by its distance from the centre.
+    if root.draw-grid: Rectangle {
+        for i in ceil(root.width / 48px): Rectangle {
+            property <float> d: abs(i * 48px / root.width - 0.5) / 0.75;
+            x: i * 48px;
+            width: 1px;
+            background: @linear-gradient(180deg,
+                root.grid-color.transparentize(min(1, sqrt(self.d * self.d + 0.284))) 0%,
+                root.grid-color.transparentize(min(1, self.d)) 40%,
+                root.grid-color.transparentize(min(1, sqrt(self.d * self.d + 0.64))) 100%);
+        }
+        for j in ceil(root.height / 48px): Rectangle {
+            property <float> d: abs(j * 48px / root.height - 0.4) / 0.75;
+            y: j * 48px;
+            height: 1px;
+            background: @linear-gradient(90deg,
+                root.grid-color.transparentize(min(1, sqrt(self.d * self.d + 0.444))) 0%,
+                root.grid-color.transparentize(min(1, self.d)) 50%,
+                root.grid-color.transparentize(min(1, sqrt(self.d * self.d + 0.444))) 100%);
+        }
+    }
+}

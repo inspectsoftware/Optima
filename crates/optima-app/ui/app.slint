@@ -1,3 +1,11 @@
+// The component library's globals and structs, for install_components!, apply_theme! and
+// ambient_model! (src/components/mod.rs).
+export { Theme, Motion, Pointer } from "components/theme.slint";
+export { Icons } from "components/icons.slint";
+export { Charts, SparkGeom } from "components/charts.slint";
+export { DialGeom, DialMath, DialFrame, PlateGeom } from "components/dial.slint";
+export { AmbientPool } from "components/ambient.slint";
+
 // The main window. The shell (crates/optima-app/src) fills it in.
 export component MainWindow inherits Window {
     title: "Optima";
