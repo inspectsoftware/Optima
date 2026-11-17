@@ -1,0 +1,27 @@
+// Placeholder for Views/BoostView.xaml: the page's agent replaces this file, keeping the names
+// `BoostState` and `BoostPage` (the contract is at the top of src/pages/mod.rs).
+import { Theme } from "../components/theme.slint";
+import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
+import { Section } from "../components/glass.slint";
+import { ScrollView } from "../components/lists.slint";
+
+export global BoostState {
+    // On screen: the page is open and the window is showing (src/pages/boost.rs sets it).
+    in property <bool> on-screen;
+}
+
+export component BoostPage inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-top: Theme.page-pad-top;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+        PageTitle { text: "Boost"; }
+        Section {
+            header: "BOOST";
+            ProseText { text: "coming in the port"; }
+        }
+    }
+}

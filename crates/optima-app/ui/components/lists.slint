@@ -61,8 +61,10 @@ export component ScrollView {
     fl := Flickable {
         content-height: max(self.height, col.preferred-height);
         col := VerticalLayout {
-            // The bar has a lane of its own, as WPF's did, once there is something to scroll.
-            width: fl.width - (bar.visible ? bar.width : 0px);
+            // The bar has a lane of its own, as WPF's did. Always kept: a lane that came and went
+            // with the overflow made wrapped text's height depend on itself (a binding loop that
+            // panics at run time: the width decides the wrap, the wrap the overflow).
+            width: fl.width - bar.width;
             spacing: root.spacing;
             @children
         }

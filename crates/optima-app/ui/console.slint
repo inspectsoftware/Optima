@@ -1,0 +1,17 @@
+// Views/ConsoleWindow: the live log floating over everything, the game included (Alt+F9). Kept off
+// the taskbar and out of Alt+Tab by src/console.rs (WS_EX_TOOLWINDOW on its handle).
+import { Theme } from "components/theme.slint";
+import { LogStream } from "shell/log-stream.slint";
+
+export component ConsoleWindow inherits Window {
+    title: "Optima Console";
+    always-on-top: true;
+    preferred-width: 960px;
+    preferred-height: 420px;
+    min-width: 560px;
+    min-height: 240px;
+    background: Theme.background;
+    default-font-family: Theme.font-mono;
+
+    LogStream { }
+}

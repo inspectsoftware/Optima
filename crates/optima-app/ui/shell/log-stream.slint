@@ -1,0 +1,274 @@
+// Views/LogStreamView: the live log, its filters and the detail of one clicked line. One state
+// (`LogView`, fed by src/console.rs) shared by the floating console and DEBUG's Log tab: put a
+// `LogStream { }` wherever the log should show, and it shows the same list, filter and detail.
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../components/theme.slint";
+import { GhostButton } from "../components/buttons.slint";
+import { ComboBox, TextBox, CheckBox } from "../components/inputs.slint";
+import { ScrollView } from "../components/lists.slint";
+import { Badge, LabelText, MicroText, SelectableText } from "../components/text.slint";
+
+export struct LogRow {
+    id: int,
+    time: string,
+    level: string,
+    source: string,
+    message: string,
+    has-detail: bool,
+}
+
+export global LogView {
+    in property <[LogRow]> rows;
+    in property <[string]> levels: ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
+    in-out property <int> level-index;
+    in-out property <string> search;
+    in property <string> count-text;
+    in property <string> status;
+    in-out property <bool> tail: true;
+    // Bumped when the list should follow its newest line.
+    in property <int> follow;
+
+    in property <bool> has-selection;
+    in property <int> selected-id: -1;
+    in property <string> selected-level;
+    in property <string> selected-header;
+    in property <string> selected-message;
+    in property <string> selected-native;
+    in property <string> guide-code;
+    in property <string> guide-title;
+    in property <string> guide-what;
+    in property <string> guide-why;
+    in property <[string]> guide-fixes;
+    in property <string> selected-exception;
+    in property <string> selected-arguments;
+
+    callback level-chosen(int);
+    callback search-edited(string);
+    callback select(int);
+    callback close-detail();
+    callback copy-report();
+    callback export();
+    callback clear();
+    callback open-folder();
+    callback tail-toggled(bool);
+
+    public pure function level-color(level: string) -> color {
+        if (level == "ERROR") { return Theme.fail; }
+        if (level == "WARN") { return Theme.warn; }
+        if (level == "INFO") { return Theme.info; }
+        return Theme.text-muted;
+    }
+}
+
+component Band inherits Rectangle {
+    in property <bool> top-line: true;
+    background: Theme.surface;
+    Rectangle { y: 0; height: 1px; background: root.top-line ? Theme.hairline : transparent; }
+}
+
+export component LogStream inherits VerticalLayout {
+    // The bar of filters and tools.
+    Band {
+        height: 46px;
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.hairline; }
+        HorizontalLayout {
+            padding-left: 22px;
+            padding-right: 22px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            spacing: 6px;
+            LabelText { text: "level"; vertical-alignment: center; }
+            ComboBox {
+                width: 104px;
+                model: LogView.levels;
+                current-index: LogView.level-index;
+                label: "level";
+                selected(i) => { LogView.level-chosen(i); }
+            }
+            Rectangle { width: 8px; }
+            LabelText { text: "filter"; vertical-alignment: center; }
+            TextBox {
+                min-width: 200px;
+                max-width: 360px;
+                label: "filter";
+                text: LogView.search;
+                edited(t) => { LogView.search-edited(t); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            GhostButton { text: "open folder"; clicked => { LogView.open-folder(); } }
+            GhostButton {
+                text: "export";
+                tooltip: "Every line with its date and whole exception, redacted";
+                clicked => { LogView.export(); }
+            }
+            GhostButton { text: "clear"; clicked => { LogView.clear(); } }
+        }
+    }
+
+    // The list owns the stretch: a bounded viewport is what keeps it virtual.
+    Rectangle {
+        vertical-stretch: 1;
+        background: Theme.deep;
+        list := ListView {
+            x: 16px;
+            y: 8px;
+            width: parent.width - 32px;
+            height: parent.height - 16px;
+            for row in LogView.rows: Rectangle {
+                min-height: line.min-height;
+                background: LogView.has-selection && row.id == LogView.selected-id ? Theme.nav-active : (row-ta.has-hover ? Theme.glass-surface1 : transparent);
+                row-ta := TouchArea {
+                    clicked => { LogView.select(row.id); }
+                }
+                line := HorizontalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    padding-top: 1px;
+                    padding-bottom: 1px;
+                    Text {
+                        width: 88px;
+                        text: row.time;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.size-micro;
+                        color: Theme.hairline-strong;
+                    }
+                    Text {
+                        width: 66px;
+                        text: row.level;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.size-micro;
+                        color: LogView.level-color(row.level);
+                    }
+                    Text {
+                        width: 160px;
+                        text: row.source;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.size-micro;
+                        color: Theme.text-muted;
+                        overflow: elide;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: row.message;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.size-micro;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        width: 18px;
+                        text: row.has-detail ? "+" : "";
+                        font-family: Theme.font-mono;
+                        font-size: Theme.size-micro;
+                        color: Theme.accent;
+                        horizontal-alignment: right;
+                    }
+                }
+            }
+        }
+        // An open detail pauses the tail: the list must not walk away from the line being read.
+        property <int> follow: LogView.follow;
+        changed follow => {
+            if (LogView.tail && !LogView.has-selection) {
+                list.content-y = min(0px, list.visible-height - list.content-height);
+            }
+        }
+    }
+
+    // Everything the one-line row leaves out, height-capped so a long stack trace never pushes
+    // the list off the window.
+    if LogView.has-selection: Band {
+        min-height: detail.min-height;
+        preferred-height: detail.preferred-height;
+        max-height: 240px;
+        detail := VerticalLayout {
+            padding-left: 22px;
+            padding-right: 22px;
+            padding-top: 10px;
+            padding-bottom: 8px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 10px;
+                Badge {
+                    text: LogView.selected-level;
+                    kind: LogView.level-color(LogView.selected-level);
+                    y: (parent.height - self.height) / 2;
+                }
+                MicroText {
+                    text: LogView.selected-header;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                GhostButton {
+                    text: "copy report";
+                    tooltip: "Copies this line with its full error, the guide's entry for it and the lines before it, redacted. This is what to send when reporting a problem.";
+                    clicked => { LogView.copy-report(); }
+                }
+                GhostButton { text: "close"; clicked => { LogView.close-detail(); } }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                min-height: 60px;
+                spacing: 4px;
+                SelectableText { text: LogView.selected-message; }
+                if LogView.selected-native != "": SelectableText {
+                    text: LogView.selected-native;
+                    color: Theme.warn;
+                }
+                if LogView.guide-code != "": VerticalLayout {
+                    padding-top: 6px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Rectangle {
+                            background: Theme.deep;
+                            border-color: Theme.hairline;
+                            border-width: 1px;
+                            width: code.preferred-width + 12px;
+                            height: code.preferred-height + 4px;
+                            code := Text {
+                                text: LogView.guide-code;
+                                font-family: Theme.font-mono;
+                                font-size: Theme.size-micro;
+                                color: Theme.accent;
+                            }
+                        }
+                        LabelText { text: LogView.guide-title; vertical-alignment: center; }
+                    }
+                    SelectableText { text: LogView.guide-what; }
+                    SelectableText { text: "Why: " + LogView.guide-why; }
+                    MicroText { text: "HOW TO FIX"; color: Theme.accent; }
+                    for fix in LogView.guide-fixes: SelectableText { text: "- " + fix; }
+                }
+                if LogView.selected-exception != "": VerticalLayout {
+                    padding-top: 6px;
+                    MicroText { text: "EXCEPTION"; color: Theme.accent; }
+                    SelectableText { text: LogView.selected-exception; font-family: Theme.font-mono; }
+                }
+                if LogView.selected-arguments != "": VerticalLayout {
+                    padding-top: 6px;
+                    MicroText { text: "ARGUMENTS"; color: Theme.accent; }
+                    SelectableText { text: LogView.selected-arguments; font-family: Theme.font-mono; }
+                }
+            }
+        }
+    }
+
+    Band {
+        height: 30px;
+        HorizontalLayout {
+            padding-left: 22px;
+            padding-right: 22px;
+            spacing: 14px;
+            MicroText { text: LogView.count-text; vertical-alignment: center; }
+            MicroText { text: LogView.status; color: Theme.ok; vertical-alignment: center; horizontal-stretch: 1; }
+            CheckBox {
+                text: "TAIL";
+                checked: LogView.tail;
+                y: (parent.height - self.height) / 2;
+                toggled(on) => { LogView.tail-toggled(on); }
+            }
+        }
+    }
+}

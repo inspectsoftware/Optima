@@ -1,0 +1,29 @@
+// Placeholder for Views/DebugView.xaml: the page's agent replaces this file, keeping the names
+// `DebugState` and `DebugPage` (the contract is at the top of src/pages/mod.rs).
+import { Theme } from "../components/theme.slint";
+import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
+import { Section } from "../components/glass.slint";
+import { ScrollView } from "../components/lists.slint";
+
+export global DebugState {
+    // On screen: the page is open and the window is showing (src/pages/debug.rs sets it).
+    in property <bool> on-screen;
+}
+
+export component DebugPage inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-top: Theme.page-pad-top;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+        PageTitle { text: "Debug"; }
+        PageSubtitle { text: "What went wrong, why, and how to put it right · Alt+F9 floats the log over the game"; }
+        // DEBUG's Log tab reuses the console's live log: `LogStream { }` from ../shell/log-stream.slint.
+        Section {
+            header: "DEBUG";
+            ProseText { text: "coming in the port"; }
+        }
+    }
+}

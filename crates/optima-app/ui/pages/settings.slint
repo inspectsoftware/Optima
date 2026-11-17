@@ -1,0 +1,28 @@
+// Placeholder for Views/SettingsView.xaml: the page's agent replaces this file, keeping the names
+// `SettingsState` and `SettingsPage` (the contract is at the top of src/pages/mod.rs).
+import { Theme } from "../components/theme.slint";
+import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
+import { Section } from "../components/glass.slint";
+import { ScrollView } from "../components/lists.slint";
+
+export global SettingsState {
+    // On screen: the page is open and the window is showing (src/pages/settings.rs sets it).
+    in property <bool> on-screen;
+}
+
+export component SettingsPage inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-top: Theme.page-pad-top;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+        PageTitle { text: "Settings"; }
+        PageSubtitle { text: "%LOCALAPPDATA%\\Optima"; }
+        Section {
+            header: "SETTINGS";
+            ProseText { text: "coming in the port"; }
+        }
+    }
+}
