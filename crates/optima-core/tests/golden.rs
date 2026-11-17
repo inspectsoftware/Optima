@@ -248,3 +248,21 @@ fn the_0_8_8_data_folder_config_loads_and_saves_unchanged() {
     let read: AppSettings = json::from_slice(&bytes).unwrap().unwrap();
     same(&json::to_indented(&read), &bytes, "baseline-088 config.json");
 }
+
+#[test]
+fn the_sessions_pdf_is_written_as_0_8_8_writes_it() {
+    use optima_core::exports::simple_pdf;
+
+    // Latin-1, a middle dot, escapes, a best-fit character (the em dash) and one outside the BMP.
+    let digest = [
+        "Optima weekly digest",
+        "3 sessions \u{b7} 2W-1L",
+        "win rate 60% (ranked only) back\\slash",
+        "em \u{2014} dash and \u{1F3AF} target, caf\u{e9}",
+        "",
+    ];
+    same(&simple_pdf(&digest, "Optima sessions (week)"), &golden("simple-pdf-digest.pdf"), "simple-pdf-digest.pdf");
+    let rows: Vec<String> = (0..120).map(|i| format!("session row {i}")).collect();
+    same(&simple_pdf(&rows, "Optima sessions"), &golden("simple-pdf-pages.pdf"), "simple-pdf-pages.pdf");
+    same(&simple_pdf::<&str>(&[], "Optima sessions"), &golden("simple-pdf-empty.pdf"), "simple-pdf-empty.pdf");
+}
