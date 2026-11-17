@@ -22,6 +22,8 @@ regex = "1"
 windows = "0.62"
 # sessions.db; bundled: SQLite compiled in, no sqlite3.dll to ship.
 rusqlite = { version = "0.37", features = ["bundled"] }
+# vdd_settings.xml: a read-only parser with byte positions, so edits splice into the original text.
+roxmltree = "0.21"
 
 [profile.release]
 codegen-units = 1

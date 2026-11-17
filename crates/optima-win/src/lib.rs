@@ -5,7 +5,13 @@
 //! `#[ignore]`: run them only on purpose.
 #![cfg(windows)]
 
+pub mod driver;
+pub mod elevation;
 pub mod launchers;
+pub mod monitoring;
 pub mod native;
+pub mod pnp;
 pub mod probes;
 pub mod services;
+#[cfg(test)]
+mod test_fakes;

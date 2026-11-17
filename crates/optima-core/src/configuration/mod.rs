@@ -7,6 +7,7 @@ pub mod paths;
 pub mod profiles;
 pub mod settings;
 pub mod store;
+pub mod vdd_settings;
 
 pub use paths::AppPaths;
 pub use profiles::{ProfileError, ProfileService, built_in_profiles, profile_hash};

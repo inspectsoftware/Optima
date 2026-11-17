@@ -22,3 +22,6 @@ ureq.workspace = true
 regex.workspace = true
 # The session history in sessions.db, as 0.8.8's Microsoft.Data.Sqlite store kept it; bundled so no sqlite3.dll ships.
 rusqlite.workspace = true
+# vdd_settings.xml is edited by splicing into the original text at the parser's byte positions, so
+# everything outside the edited nodes (comments, layout, quotes, line endings) stays as it was.
+roxmltree.workspace = true
