@@ -6,7 +6,136 @@ export { Charts, SparkGeom } from "components/charts.slint";
 export { DialGeom, DialMath, DialFrame, PlateGeom } from "components/dial.slint";
 export { AmbientPool } from "components/ambient.slint";
 
-// The main window. The shell (crates/optima-app/src) fills it in.
+// The shell's state, for src/shell.rs and the pages.
+export { Shell, PlayerRow } from "shell/shell.slint";
+export { StatusState, StatusRow, UpdateState } from "shell/state.slint";
+export { Toasts, Toast } from "shell/toasts.slint";
+export { Dialogs } from "shell/dialog-frame.slint";
+export { GlassDialog } from "shell/glass-dialog.slint";
+export { LogView, LogRow } from "shell/log-stream.slint";
+export { DriverExitDialog } from "dialogs/driver-exit.slint";
+export { ProtectedPlayDialog } from "dialogs/protected-play.slint";
+export { DiscordLinkDialog } from "dialogs/discord-link.slint";
+export { DiscordPresenceDialog } from "dialogs/discord-presence.slint";
+export { CustomResolutionDialog } from "dialogs/custom-resolution.slint";
+export { SetupWizardDialog } from "dialogs/setup-wizard.slint";
+export { PlayGuideDialog } from "dialogs/play-guide.slint";
+
+// The other windows.
+export { SplashWindow } from "splash.slint";
+export { ConsoleWindow } from "console.slint";
+
+// The pages: each exports its state global and its page (contract: src/pages/mod.rs).
+import { HomeState, HomePage } from "pages/home.slint";
+import { PlayState, PlayPage } from "pages/play.slint";
+import { PerformanceState, PerformancePage } from "pages/performance.slint";
+import { SessionsState, SessionsPage } from "pages/sessions.slint";
+import { CompState, CompPage } from "pages/comp.slint";
+import { BoostState, BoostPage } from "pages/boost.slint";
+import { DisplayState, DisplayPage } from "pages/display.slint";
+import { SettingsState, SettingsPage } from "pages/settings.slint";
+import { DebugState, DebugPage } from "pages/debug.slint";
+import { NewsState, NewsPage } from "pages/news.slint";
+import { UpdatesState, UpdatesPage } from "pages/updates.slint";
+import { LegalState, LegalPage } from "pages/legal.slint";
+import { DeveloperState, DeveloperPage } from "pages/developer.slint";
+export { HomeState, PlayState, PerformanceState, SessionsState, CompState, BoostState, DisplayState, SettingsState, DebugState, NewsState, UpdatesState, LegalState, DeveloperState }
+
+import { Theme } from "components/theme.slint";
+import { AmbientField, AmbientPool } from "components/ambient.slint";
+import { Shell, Rail, TitleBar, PlayerBar } from "shell/shell.slint";
+import { ToastStack } from "shell/toasts.slint";
+import { DialogLayer } from "shell/dialog-layer.slint";
+
+// Views/MainWindow: frameless (src/win.rs hit-tests the caption and the edges, so moving, Aero
+// Snap and resizing are Windows' own), the backdrop, the rail, the title and player bars, the
+// open page, the toasts over it and the dialog layer over everything.
 export component MainWindow inherits Window {
     title: "Optima";
+    icon: @image-url("assets/optima-mark.png");
+    no-frame: true;
+    background: transparent;
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 980px;
+    min-height: 640px;
+    default-font-family: Theme.font-body;
+    forward-focus: keys;
+
+    in property <[AmbientPool]> ambient-pools;
+
+    keys := FocusScope {
+        // MainWindow.xaml's KeyBindings.
+        key-pressed(event) => {
+            if (!event.modifiers.alt || event.modifiers.control) {
+                return reject;
+            }
+            if (event.text == "1") { Shell.navigate("HOME"); return accept; }
+            if (event.text == "2") { Shell.navigate("PLAY"); return accept; }
+            if (event.text == "3") { Shell.navigate("PERFORMANCE"); return accept; }
+            if (event.text == "4") { Shell.navigate("SESSIONS"); return accept; }
+            if (event.text == "5") { Shell.navigate("COMP"); return accept; }
+            if (event.text == "6") { Shell.navigate("BOOST"); return accept; }
+            if (event.text == "7") { Shell.navigate("DISPLAY"); return accept; }
+            if (event.text == "8") { Shell.navigate("SETTINGS"); return accept; }
+            if (event.text == "9") { Shell.navigate("DEBUG"); return accept; }
+            if (event.text == "n" || event.text == "N") { Shell.navigate("NEWS"); return accept; }
+            if (event.text == "u" || event.text == "U") { Shell.navigate("UPDATES"); return accept; }
+            if (event.text == "l" || event.text == "L") { Shell.navigate("LEGAL"); return accept; }
+            if (event.text == "d" || event.text == "D") { Shell.navigate("DEVELOPER"); return accept; }
+            if (event.text == "b" || event.text == "B") { Shell.toggle-rail(); return accept; }
+            reject
+        }
+
+        Rectangle {
+            background: Shell.backdrop-active ? Theme.window-ground : Theme.background;
+
+            AmbientField { pools: root.ambient-pools; }
+
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+
+                Rail { }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    TitleBar { }
+                    Rectangle { height: 2px; }
+                    PlayerBar { }
+                    Rectangle { height: 4px; }
+                    page-area := Rectangle {
+                        vertical-stretch: 1;
+                        if Shell.page == "HOME": HomePage { width: parent.width; height: parent.height; }
+                        if Shell.page == "PLAY": PlayPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "PERFORMANCE": PerformancePage { width: parent.width; height: parent.height; }
+                        if Shell.page == "SESSIONS": SessionsPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "COMP": CompPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "BOOST": BoostPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "DISPLAY": DisplayPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "SETTINGS": SettingsPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "DEBUG": DebugPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "NEWS": NewsPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "UPDATES": UpdatesPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "LEGAL": LegalPage { width: parent.width; height: parent.height; }
+                        if Shell.page == "DEVELOPER": DeveloperPage { width: parent.width; height: parent.height; }
+
+                        // What Optima did by itself, and what it is about to do, over whatever page is open.
+                        VerticalLayout {
+                            width: parent.width;
+                            height: parent.height;
+                            alignment: end;
+                            padding: 14px;
+                            HorizontalLayout {
+                                alignment: end;
+                                ToastStack { }
+                            }
+                        }
+                    }
+                }
+            }
+
+            DialogLayer { width: parent.width; height: parent.height; }
+        }
+    }
 }

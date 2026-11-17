@@ -67,7 +67,7 @@ pub fn windows_build() -> i32 {
 }
 
 /// `Environment.OSVersion.VersionString` ("Microsoft Windows NT 10.0.19044.0").
-pub(crate) fn version_string() -> String {
+pub fn version_string() -> String {
     let mut info = OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
     unsafe { RtlGetVersion(&mut info) };
     format!("Microsoft Windows NT {}.{}.{}.0", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber)

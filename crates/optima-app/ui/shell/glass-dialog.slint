@@ -1,0 +1,55 @@
+// Views/GlassDialog: the one dialog for questions and notices. A heading, a paragraph and a row of
+// buttons; the last is the default (Enter), the first of several is the cancel (Esc). The answer
+// is the button's index. Opened by dialogs::ask / confirm / notice (src/dialogs.rs).
+import { Theme } from "../components/theme.slint";
+import { PrimaryButton, SecondaryButton, GhostButton } from "../components/buttons.slint";
+import { ProseText } from "../components/text.slint";
+import { DialogFrame, Dialogs } from "dialog-frame.slint";
+
+export global GlassDialog {
+    in property <string> heading;
+    in property <string> body;
+    in property <string> kicker: "OPTIMA";
+    in property <int> tone;
+    in property <[string]> buttons: ["OK"];
+}
+
+export component GlassDialogView inherits DialogFrame {
+    kicker: GlassDialog.kicker;
+    tone: GlassDialog.tone;
+    cancel-answer: GlassDialog.buttons.length > 1 ? 0 : -1;
+    default-answer: GlassDialog.buttons.length - 1;
+
+    Text {
+        text: GlassDialog.heading;
+        font-family: Theme.font-body;
+        font-size: Theme.size-title;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 10px; }
+    ProseText { text: GlassDialog.body; }
+    HorizontalLayout {
+        padding-top: 18px;
+        spacing: 8px;
+        alignment: end;
+        for b[i] in GlassDialog.buttons: HorizontalLayout {
+            if i == GlassDialog.buttons.length - 1: PrimaryButton {
+                text: b;
+                min-width: 96px;
+                clicked => { Dialogs.answer(i); }
+            }
+            if i == 0 && GlassDialog.buttons.length > 1: GhostButton {
+                text: b;
+                min-width: 96px;
+                clicked => { Dialogs.answer(i); }
+            }
+            if i > 0 && i < GlassDialog.buttons.length - 1: SecondaryButton {
+                text: b;
+                min-width: 96px;
+                clicked => { Dialogs.answer(i); }
+            }
+        }
+    }
+}

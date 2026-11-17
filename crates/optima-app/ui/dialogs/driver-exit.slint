@@ -1,0 +1,40 @@
+// Placeholder for Views/DriverExitDialog as an overlay: its agent replaces this file. Keep the names
+// `DriverExitDialog` (state) and `DriverExitDialogView` (the view): ui/shell/dialog-layer.slint shows the view
+// for the key "driver-exit", and src/dialogs.rs opens it with `dialogs::show("driver-exit", ...)`.
+// Answers (DriverExitChoice): 0 Cancel, 1 Keep, 2 Uninstall; -1 (closed) counts as Cancel. The
+// shell reads do-not-ask-again after an answer other than Cancel (src/shutdown.rs).
+import { Theme } from "../components/theme.slint";
+import { GhostButton, SecondaryButton, PrimaryButton } from "../components/buttons.slint";
+import { CheckBox } from "../components/inputs.slint";
+import { ProseText } from "../components/text.slint";
+import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
+
+export global DriverExitDialog {
+    in-out property <bool> do-not-ask-again;
+}
+
+export component DriverExitDialogView inherits DialogFrame {
+    cancel-answer: 0;
+    Text {
+        text: "Remove the virtual display driver?";
+        font-family: Theme.font-body;
+        font-size: Theme.size-title;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 10px; }
+    ProseText { text: "coming in the port"; }
+    CheckBox {
+        text: "Do not ask again";
+        checked <=> DriverExitDialog.do-not-ask-again;
+    }
+    HorizontalLayout {
+        padding-top: 18px;
+        spacing: 8px;
+        alignment: end;
+        GhostButton { text: "Cancel"; clicked => { Dialogs.answer(0); } }
+        SecondaryButton { text: "Keep driver"; clicked => { Dialogs.answer(1); } }
+        PrimaryButton { text: "Remove driver"; clicked => { Dialogs.answer(2); } }
+    }
+}

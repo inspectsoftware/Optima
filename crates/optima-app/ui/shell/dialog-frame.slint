@@ -1,0 +1,102 @@
+// Dialogs are overlays inside the main window (the plan's "How C# constructs map"). Views/GlassDialog
+// is the look every one of them wears: the window ground with a kicker line and a close button,
+// and a glass panel whose leading edge says the tone. `DialogFrame` is that look; a dialog's view
+// inherits it and puts its content inside. src/dialogs.rs opens and closes them.
+import { Theme } from "../components/theme.slint";
+import { GlassPanel, ChamferLines } from "../components/glass.slint";
+import { IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+
+export global Dialogs {
+    // The dialog on screen, by its key ("glass", "driver-exit", ...), "" for none.
+    in property <string> open;
+    // Closes the dialog on screen with its answer. -1 is "closed without an answer" (X, Esc).
+    callback answer(int);
+}
+
+// tone: 0 neutral (the chroma edge), 1 warning, 2 danger.
+export component DialogFrame {
+    in property <string> kicker: "OPTIMA";
+    in property <int> tone;
+    in property <length> card-width: 560px;
+    // What Esc answers, and what Enter answers when it is 0 or more.
+    in property <int> cancel-answer: -1;
+    in property <int> default-answer: -1;
+
+    // The page behind is out of reach while a dialog is up.
+    Rectangle {
+        background: Theme.dark ? #000000a6 : #00000059;
+        TouchArea { }
+    }
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                Dialogs.answer(root.cancel-answer);
+                return accept;
+            }
+            if (event.text == Key.Return && root.default-answer >= 0) {
+                Dialogs.answer(root.default-answer);
+                return accept;
+            }
+            reject
+        }
+    }
+    init => { fs.focus(); }
+
+    card := Rectangle {
+        width: min(root.card-width, root.width - 48px);
+        height: min(lay.preferred-height, root.height - 48px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: Theme.background;
+        drop-shadow-color: Theme.popup-shadow;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 10px;
+        border-color: Theme.hairline;
+        border-width: 1px;
+
+        lay := VerticalLayout {
+            padding: 12px;
+            HorizontalLayout {
+                height: 28px;
+                padding-left: 6px;
+                Text {
+                    text: root.kicker;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.size-label;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    icon: Icons.close;
+                    danger: true;
+                    label: "Close";
+                    tooltip: "Close";
+                    clicked => { Dialogs.answer(-1); }
+                }
+            }
+            Rectangle {
+                min-height: panel.min-height;
+                preferred-height: panel.preferred-height;
+                panel := GlassPanel {
+                    width: parent.width;
+                    height: parent.height;
+                    pad-left: 20px;
+                    pad-top: 16px;
+                    pad-right: 20px;
+                    pad-bottom: 16px;
+                    leading-edge: root.tone == 0;
+                    @children
+                }
+                if root.tone != 0: ChamferLines {
+                    width: parent.width;
+                    height: parent.height;
+                    chamfer: Theme.chamfer-strip;
+                    leading-edge: root.tone == 1 ? Theme.warn : Theme.fail;
+                }
+            }
+        }
+    }
+}

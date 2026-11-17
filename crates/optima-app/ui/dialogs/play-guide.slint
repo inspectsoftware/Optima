@@ -1,0 +1,30 @@
+// Placeholder for Views/PlayGuideWindow as an overlay: its agent replaces this file. Keep the names
+// `PlayGuideDialog` (state) and `PlayGuideDialogView` (the view): ui/shell/dialog-layer.slint shows the view
+// for the key "play-guide", and src/dialogs.rs opens it with `dialogs::show("play-guide", ...)`.
+// Answers: -1 (closed).
+import { Theme } from "../components/theme.slint";
+import { GhostButton } from "../components/buttons.slint";
+import { ProseText } from "../components/text.slint";
+import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
+
+export global PlayGuideDialog {
+    in-out property <string> note;
+}
+
+export component PlayGuideDialogView inherits DialogFrame {
+    Text {
+        text: "Play guide";
+        font-family: Theme.font-body;
+        font-size: Theme.size-title;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 10px; }
+    ProseText { text: "coming in the port"; }
+    HorizontalLayout {
+        padding-top: 18px;
+        alignment: end;
+        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+    }
+}

@@ -1,0 +1,39 @@
+// What the shell knows that pages show too (StatusViewModel, UpdateViewModel and the shell's own
+// switches). Set from Rust (src/status.rs, src/updater.rs, src/shell.rs); pages read them.
+
+// One row of the STATUS panel (StatusItem): kind 0 unknown, 1 good, 2 warning, 3 bad.
+export struct StatusRow {
+    label: string,
+    value: string,
+    kind: int,
+}
+
+export global StatusState {
+    // Google Play Games, Critical Ops, Virtual display, VT-x, Display, in that order.
+    in property <[StatusRow]> rows: [
+        { label: "Google Play Games", value: "····", kind: 0 },
+        { label: "Critical Ops", value: "····", kind: 0 },
+        { label: "Virtual display", value: "····", kind: 0 },
+        { label: "VT-x", value: "····", kind: 0 },
+        { label: "Display", value: "····", kind: 0 },
+    ];
+    in property <bool> game-running;
+    // "1,284 online", empty while OptimaBot has not answered.
+    in property <string> online-text;
+    callback refresh();
+}
+
+// The update notice on HOME and the UPDATES page: one state, shown twice.
+export global UpdateState {
+    in property <bool> banner-visible;
+    in property <string> banner-text;
+    in property <string> problem;
+    // What the last check found, for the UPDATES page.
+    in property <string> status;
+    in property <bool> busy;
+    in property <bool> available;
+    callback install();
+    callback check-now();
+    callback dismiss();
+    callback open-releases();
+}

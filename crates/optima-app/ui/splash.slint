@@ -1,0 +1,116 @@
+// Views/SplashWindow + Controls/SplashSurface: the launch card. The mark assembles, the name is set
+// and a hairline fills as startup really progresses. Every moment comes from
+// optima_core::theming::splash, set from Rust (src/splash.rs) on a capped clock. The card does not
+// grow to the main window's place (Slint cannot move a window smoothly): it clears its stage in
+// place, the window is shown, and the card fades off (the plan's "Visible changes").
+import { OptimaMark } from "components/emblem.slint";
+
+export component SplashWindow inherits Window {
+    title: "Optima";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 460px;
+    height: 340px;
+
+    in property <color> accent: #e8b45a;
+    in property <string> version;
+    in property <string> status: "starting";
+    // The hairline's fill, eased towards the stage's share by Rust.
+    in property <float> fraction;
+
+    in property <float> square-scale: 1;
+    in property <float> square-rotation;
+    in property <float> square-opacity: 1;
+    in property <[float]> blade-offset: [0, 0, 0, 0];
+    in property <[float]> blade-opacity: [1, 1, 1, 1];
+    in property <[float]> blade-flash: [0, 0, 0, 0];
+    in property <float> mark-rotation;
+    in property <float> mark-scale: 1;
+    in property <[float]> letter-opacity: [1, 1, 1, 1, 1, 1];
+    in property <[float]> letter-rise: [0, 0, 0, 0, 0, 0];
+    in property <float> text-opacity: 1;
+    in property <float> fade: 1;
+
+    property <color> ground: #07080a;
+    property <[string]> letters: ["O", "P", "T", "I", "M", "A"];
+
+    card := Rectangle {
+        opacity: root.fade;
+        background: root.ground;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: root.accent.with-alpha(0.2);
+
+        OptimaMark {
+            x: 230px - self.width / 2;
+            y: 132px - self.height / 2;
+            size: 150px;
+            accent: root.accent;
+            blade-offset: root.blade-offset;
+            blade-opacity: root.blade-opacity;
+            blade-flash: root.blade-flash;
+            square-scale: root.square-scale;
+            square-rotation: root.square-rotation;
+            square-opacity: root.square-opacity;
+            rotation: root.mark-rotation;
+            scale: root.mark-scale;
+        }
+
+        // The name, one letter at a time, tracked wide.
+        name := HorizontalLayout {
+            x: (parent.width - self.preferred-width) / 2;
+            y: 222px;
+            width: self.preferred-width;
+            height: 32px;
+            spacing: 9px;
+            for letter[i] in root.letters: Rectangle {
+                width: t.preferred-width;
+                t := Text {
+                    y: i < root.letter-rise.length ? root.letter-rise[i] * 1px : 0px;
+                    text: letter;
+                    font-family: "Segoe UI";
+                    font-size: 24px;
+                    font-weight: 600;
+                    color: #f4f5f7;
+                    opacity: i < root.letter-opacity.length ? root.letter-opacity[i] : 1;
+                }
+            }
+        }
+
+        // Status: a hairline that fills as startup really progresses, the stage named under it.
+        Rectangle {
+            x: (parent.width - 220px) / 2;
+            y: 272px;
+            width: 220px;
+            height: 2px;
+            background: root.accent.with-alpha(0.18 * root.text-opacity);
+            Rectangle {
+                x: 0;
+                width: parent.width * max(0, min(1, root.fraction));
+                background: root.accent;
+                opacity: root.text-opacity;
+            }
+        }
+        Text {
+            y: 284px;
+            width: parent.width;
+            horizontal-alignment: center;
+            text: root.status;
+            font-family: "Cascadia Mono";
+            font-size: 11px;
+            color: #9aa0aa;
+            opacity: root.text-opacity;
+        }
+        Text {
+            y: 304px;
+            width: parent.width;
+            horizontal-alignment: center;
+            text: root.version;
+            font-family: "Cascadia Mono";
+            font-size: 10px;
+            color: #6e747e;
+            opacity: root.text-opacity;
+        }
+    }
+}

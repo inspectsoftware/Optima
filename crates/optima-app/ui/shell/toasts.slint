@@ -1,0 +1,74 @@
+// Services/ToastService.cs on screen: notices in the corner of the page area, over whatever page is
+// open. The list is Rust's (src/toasts.rs); a toast that is gone is taken off it there.
+import { Theme } from "../components/theme.slint";
+import { GhostButton } from "../components/buttons.slint";
+
+// kind: 0 Ok, 1 Info, 2 Warn. `action` is the one thing the notice lets the player do ("" for none).
+export struct Toast {
+    id: int,
+    title: string,
+    text: string,
+    kind: int,
+    action: string,
+}
+
+export global Toasts {
+    in property <[Toast]> items;
+    callback act(int);
+    callback dismiss(int);
+}
+
+export component ToastStack inherits VerticalLayout {
+    width: 400px;
+    spacing: 8px;
+    alignment: end;
+    for t in Toasts.items: Rectangle {
+        background: Theme.deep;
+        border-color: Theme.hairline;
+        border-width: 1px;
+        min-height: lay.min-height;
+        preferred-height: lay.preferred-height;
+        accessible-role: AccessibleRole.text;
+        accessible-label: t.title + ". " + t.text;
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: 2px;
+            height: parent.height - 2px;
+            background: t.kind == 0 ? Theme.ok : (t.kind == 2 ? Theme.warn : Theme.info);
+        }
+        lay := VerticalLayout {
+            padding-left: 14px;
+            padding-right: 12px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 4px;
+            Text {
+                text: t.title;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-value;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: t.text;
+                font-family: Theme.font-mono;
+                font-size: Theme.size-micro;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                padding-top: 2px;
+                alignment: end;
+                if t.action != "": GhostButton {
+                    text: t.action;
+                    clicked => { Toasts.act(t.id); }
+                }
+                GhostButton {
+                    text: "dismiss";
+                    clicked => { Toasts.dismiss(t.id); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,30 @@
+// Placeholder for Views/DiscordLinkWindow as an overlay: its agent replaces this file. Keep the names
+// `DiscordLinkDialog` (state) and `DiscordLinkDialogView` (the view): ui/shell/dialog-layer.slint shows the view
+// for the key "discord-link", and src/dialogs.rs opens it with `dialogs::show("discord-link", ...)`.
+// Answers: -1 (closed).
+import { Theme } from "../components/theme.slint";
+import { GhostButton } from "../components/buttons.slint";
+import { ProseText } from "../components/text.slint";
+import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
+
+export global DiscordLinkDialog {
+    in-out property <string> note;
+}
+
+export component DiscordLinkDialogView inherits DialogFrame {
+    Text {
+        text: "Link Discord";
+        font-family: Theme.font-body;
+        font-size: Theme.size-title;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 10px; }
+    ProseText { text: "coming in the port"; }
+    HorizontalLayout {
+        padding-top: 18px;
+        alignment: end;
+        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+    }
+}
