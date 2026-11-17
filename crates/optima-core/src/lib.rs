@@ -3,13 +3,17 @@
 
 pub mod abstractions;
 pub mod configuration;
+pub mod discord;
 pub mod error;
+pub mod exports;
 pub mod ipc;
 pub mod json;
 pub mod models;
+pub mod network;
 pub mod statistics;
 pub mod stats;
 pub mod text;
+pub mod theming;
 pub mod updates;
 
 pub use error::{Cancel, Error, Result};

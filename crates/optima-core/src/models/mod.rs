@@ -643,7 +643,12 @@ pub struct MatchRecord {
     pub note: Option<String>,
 }
 
+pub mod error_catalog;
+pub mod setting_explanations;
 mod system;
+pub mod tweak_catalog;
 mod tweaks;
+pub use error_catalog::ErrorCatalogEntry;
+pub use setting_explanations::SettingExplanation;
 pub use system::*;
 pub use tweaks::*;
