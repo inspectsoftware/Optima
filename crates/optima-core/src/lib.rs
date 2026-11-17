@@ -2,6 +2,7 @@
 //! assembly, reading and writing the same files byte for byte.
 
 pub mod abstractions;
+pub mod boost;
 pub mod configuration;
 pub mod crashes;
 pub mod detection;
@@ -16,6 +17,7 @@ pub mod monitoring;
 pub mod net;
 pub mod network;
 pub mod news;
+pub mod session_store;
 pub mod statistics;
 pub mod stats;
 pub mod text;

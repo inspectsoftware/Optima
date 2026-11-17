@@ -6,11 +6,9 @@ use std::sync::LazyLock;
 use super::tweaks::TweakHive::{CurrentUser, LocalMachine};
 use super::tweaks::TweakValueKind::{Dword, String as Text};
 use super::tweaks::{TweakDefinition, TweakHive, TweakRisk, TweakValue, TweakValueKind};
+use crate::boost::timer_resolution::WINDOWS_11_BUILD;
 
 pub const GLOBAL_TIMER_REQUESTS_ID: &str = "global-timer-requests";
-
-// shortcut: TimerResolutionPolicy.Windows11Build; use the Boost module's constant once it is ported.
-const WINDOWS_11_BUILD: i32 = 22000;
 
 /// "KeyPath::ValueName", the key the saved originals are filed under.
 pub fn value_key(value: &TweakValue) -> String {

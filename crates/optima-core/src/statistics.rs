@@ -209,7 +209,74 @@ pub fn median(values: impl IntoIterator<Item = f64>) -> Option<f64> {
     }
 }
 
-const LEVELS: [char; 8] = ['\u{2581}', '\u{2582}', '\u{2583}', '\u{2584}', '\u{2585}', '\u{2586}', '\u{2587}', '\u{2588}'];
+/// One Boost switch over the saved sessions (BoostEffectComparer.cs): the median 1% low and
+/// average fps of the sessions it was working in and of those it was off in. Medians, not means:
+/// one session on a bad server would pull a mean a long way.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoostEffect {
+    pub key: &'static str,
+    pub name: &'static str,
+    pub sessions_on: i32,
+    pub sessions_off: i32,
+    pub one_percent_low_on: Option<f64>,
+    pub one_percent_low_off: Option<f64>,
+    pub average_fps_on: Option<f64>,
+    pub average_fps_off: Option<f64>,
+}
+
+/// Sessions needed on each side before a difference is shown.
+pub const BOOST_MINIMUM_SESSIONS: i32 = 3;
+
+/// Shorter sessions are mostly menus and loading, whose frame rate says little about a match.
+pub const BOOST_MINIMUM_LENGTH: std::time::Duration = std::time::Duration::from_secs(3 * 60);
+
+impl BoostEffect {
+    pub fn has_enough(&self) -> bool {
+        self.sessions_on >= BOOST_MINIMUM_SESSIONS && self.sessions_off >= BOOST_MINIMUM_SESSIONS
+    }
+
+    pub fn one_percent_low_delta(&self) -> Option<f64> {
+        if self.has_enough() { Some(self.one_percent_low_on? - self.one_percent_low_off?) } else { None }
+    }
+
+    pub fn average_fps_delta(&self) -> Option<f64> {
+        if self.has_enough() { Some(self.average_fps_on? - self.average_fps_off?) } else { None }
+    }
+}
+
+/// One row per Boost switch, in the BOOST page's order, for the Sessions page's "what helps"
+/// panel: a hint, not a measurement. A session counts as "on" for a switch that was working in it
+/// and "off" for one that was off; on-but-never-worked counts as neither. Sessions without a Boost
+/// record, of another player (any of `players`, see `boost::player_keys`), without fps data or no
+/// longer than `BOOST_MINIMUM_LENGTH` are left out.
+pub fn boost_effects(sessions: &[SessionRecord], players: &[&str]) -> Vec<BoostEffect> {
+    let usable: Vec<(&SessionStats, &crate::boost::BoostSessionRecord)> = sessions
+        .iter()
+        .filter(|s| s.duration > BOOST_MINIMUM_LENGTH && s.stats.has_data())
+        .filter_map(|s| Some((&s.stats, s.boost.as_ref()?)))
+        .filter(|(_, b)| players.iter().any(|p| text::eq_ignore_case(p, &b.player)))
+        .collect();
+    crate::boost::ALL_FEATURES
+        .iter()
+        .map(|feature| {
+            let has = |keys: &[String]| keys.iter().any(|k| k == feature.key);
+            let on: Vec<&SessionStats> = usable.iter().filter(|(_, b)| has(&b.applied)).map(|(s, _)| *s).collect();
+            let off: Vec<&SessionStats> = usable.iter().filter(|(_, b)| !has(&b.on)).map(|(s, _)| *s).collect();
+            BoostEffect {
+                key: feature.key,
+                name: feature.name,
+                sessions_on: on.len() as i32,
+                sessions_off: off.len() as i32,
+                one_percent_low_on: median(on.iter().map(|s| s.one_percent_low_fps)),
+                one_percent_low_off: median(off.iter().map(|s| s.one_percent_low_fps)),
+                average_fps_on: median(on.iter().map(|s| s.average_fps)),
+                average_fps_off: median(off.iter().map(|s| s.average_fps)),
+            }
+        })
+        .collect()
+}
+
+const LEVELS: [char; 8] =['\u{2581}', '\u{2582}', '\u{2583}', '\u{2584}', '\u{2585}', '\u{2586}', '\u{2587}', '\u{2588}'];
 
 fn level(v: f64, min: f64, range: f64) -> char {
     if range <= f64::from_bits(1) {
@@ -851,5 +918,127 @@ mod tests {
         let newest_first: Vec<_> = (1..=30).rev().map(|i| session(i, "h1", &[], 100)).collect();
         let p = session_trend(&newest_first, 20);
         assert_eq!((p.len(), p[0].session.id, p[19].session.id), (20, 11, 30));
+    }
+
+    // BoostEffectComparerTests
+    mod boost_effects {
+        use super::super::*;
+        use crate::boost::{ALL_FEATURES, BoostSessionRecord, features::TIMER};
+
+        fn session(low: f64, average: f64, boost: Option<BoostSessionRecord>, minutes: u64, samples: i32) -> SessionRecord {
+            SessionRecord {
+                duration: std::time::Duration::from_secs(minutes * 60),
+                stats: SessionStats { one_percent_low_fps: low, average_fps: average, sample_count: samples, ..Default::default() },
+                boost,
+                ..SessionRecord::new("Default", "com.example")
+            }
+        }
+
+        fn s(low: f64, average: f64, boost: BoostSessionRecord) -> SessionRecord {
+            session(low, average, Some(boost), 20, 100)
+        }
+
+        fn working(player: &str) -> BoostSessionRecord {
+            BoostSessionRecord { player: player.into(), on: vec![TIMER.into()], applied: vec![TIMER.into()] }
+        }
+
+        fn off(player: &str) -> BoostSessionRecord {
+            BoostSessionRecord { player: player.into(), ..Default::default() }
+        }
+
+        fn timer(sessions: &[SessionRecord], players: &[&str]) -> BoostEffect {
+            boost_effects(sessions, players).into_iter().find(|e| e.key == TIMER).unwrap()
+        }
+
+        #[test]
+        fn three_sessions_each_way_show_the_medians_and_their_difference() {
+            let e = timer(
+                &[
+                    s(90.0, 200.0, working("me")),
+                    s(100.0, 210.0, working("me")),
+                    s(200.0, 400.0, working("me")),
+                    s(80.0, 190.0, off("me")),
+                    s(85.0, 195.0, off("me")),
+                    s(60.0, 150.0, off("me")),
+                    s(88.0, 199.0, off("me")),
+                ],
+                &["me"],
+            );
+            assert!(e.has_enough());
+            assert_eq!((e.sessions_on, e.sessions_off), (3, 4));
+            assert_eq!((e.one_percent_low_on, e.one_percent_low_off, e.one_percent_low_delta()), (Some(100.0), Some(82.5), Some(17.5)));
+            assert_eq!((e.average_fps_on, e.average_fps_off, e.average_fps_delta()), (Some(210.0), Some(192.5), Some(17.5)));
+        }
+
+        #[test]
+        fn sessions_under_every_key_the_player_carries_are_counted_together() {
+            let sessions = [
+                s(90.0, 200.0, working("someone")),
+                s(100.0, 210.0, working("123")),
+                s(200.0, 400.0, working("123")),
+                s(80.0, 190.0, off("someone")),
+                s(85.0, 195.0, off("123")),
+                s(60.0, 150.0, off("123")),
+            ];
+            let e = timer(&sessions, &["123", "someone"]);
+            assert_eq!((e.sessions_on, e.sessions_off), (3, 3));
+            assert_eq!(timer(&sessions, &["123"]).sessions_on, 2);
+        }
+
+        #[test]
+        fn fewer_than_three_on_either_side_is_too_few_and_shows_no_difference() {
+            let e = timer(
+                &[
+                    s(90.0, 200.0, working("me")),
+                    s(100.0, 210.0, working("me")),
+                    s(80.0, 190.0, off("me")),
+                    s(85.0, 195.0, off("me")),
+                    s(60.0, 150.0, off("me")),
+                ],
+                &["me"],
+            );
+            assert!(!e.has_enough());
+            assert_eq!((e.one_percent_low_delta(), e.average_fps_delta()), (None, None));
+        }
+
+        #[test]
+        fn older_sessions_another_player_short_sessions_and_ones_without_fps_are_left_out() {
+            let e = timer(
+                &[
+                    session(90.0, 200.0, None, 20, 100),
+                    s(90.0, 200.0, working("someone else")),
+                    session(90.0, 200.0, Some(working("me")), 3, 100),
+                    session(90.0, 200.0, Some(working("me")), 20, 0),
+                    s(80.0, 190.0, off("me")),
+                ],
+                &["me"],
+            );
+            assert_eq!((e.sessions_on, e.sessions_off), (0, 1));
+        }
+
+        #[test]
+        fn the_same_player_is_matched_whatever_the_case() {
+            assert_eq!(timer(&[s(90.0, 200.0, working("ME"))], &["me"]).sessions_on, 1);
+        }
+
+        #[test]
+        fn a_switch_that_was_on_but_never_worked_counts_as_neither_on_nor_off() {
+            let record = BoostSessionRecord { player: "me".into(), on: vec![TIMER.into()], applied: vec![] };
+            let e = timer(&[s(90.0, 200.0, record)], &["me"]);
+            assert_eq!((e.sessions_on, e.sessions_off, e.one_percent_low_on), (0, 0, None));
+        }
+
+        #[test]
+        fn every_switch_has_a_row_in_the_boost_pages_order() {
+            let keys: Vec<&str> = boost_effects(&[], &["me"]).iter().map(|e| e.key).collect();
+            assert_eq!(keys, ALL_FEATURES.iter().map(|f| f.key).collect::<Vec<_>>());
+        }
+
+        #[test]
+        fn the_median_of_an_odd_count_is_the_middle_of_an_even_count_the_mean_of_the_two_and_of_nothing_none() {
+            assert_eq!(median([3.0, 1.0, 2.0]), Some(2.0));
+            assert_eq!(median([4.0, 1.0, 2.0, 3.0]), Some(2.5));
+            assert_eq!(median([]), None);
+        }
     }
 }

@@ -19,6 +19,8 @@ base64 = "0.22"
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "gzip", "brotli"] }
 # detection.json patterns and the log parsers (INF files, GPG's logcat), as .NET Regex did.
 regex = "1"
+# sessions.db; bundled: SQLite compiled in, no sqlite3.dll to ship.
+rusqlite = { version = "0.37", features = ["bundled"] }
 
 [profile.release]
 codegen-units = 1
