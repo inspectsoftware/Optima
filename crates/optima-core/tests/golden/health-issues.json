@@ -1,0 +1,52 @@
+{
+  "ignored": [
+    {
+      "key": "RESTORE_STEP_FAILED",
+      "title": "A system setting could not be put back",
+      "at": "2026-10-06T21:00:00+03:00"
+    },
+    {
+      "key": "UNCLASSIFIED|optima_app::pages|Page \u003Cinit\u003E failed \u00E9|IoError|",
+      "title": "Page \u003Cinit\u003E failed for \u0022SESSIONS\u0022 \u00E9 \u002B \u0027x\u0027",
+      "at": "2026-10-06T21:05:00.1234567+03:00"
+    }
+  ],
+  "attempts": [
+    {
+      "issueKey": "LAUNCH_FAILED",
+      "repairId": "start-platform",
+      "tier": "Safe",
+      "trigger": "Background",
+      "at": "2026-10-06T21:00:00+03:00",
+      "outcome": "Fixed",
+      "summary": "Google Play Games was not running and has been started."
+    },
+    {
+      "issueKey": "LAUNCH_FAILED",
+      "repairId": "restart-platform",
+      "tier": "Disruptive",
+      "trigger": "User",
+      "at": "2026-10-06T21:02:00+03:00",
+      "outcome": "NotNeeded",
+      "summary": "Stopped 7 process(es) \u0026 started it again."
+    },
+    {
+      "issueKey": "VDD_NO_DISPLAY",
+      "repairId": "reload-display-driver",
+      "tier": "Elevated",
+      "trigger": "Launch",
+      "at": "2026-10-06T21:03:00+03:00",
+      "outcome": "Failed",
+      "summary": "Could not signal the virtual display driver."
+    },
+    {
+      "issueKey": "HYPERVISOR_OFF",
+      "repairId": "enable-hypervisor",
+      "tier": "Elevated",
+      "trigger": "Background",
+      "at": "2026-10-06T21:04:00+03:00",
+      "outcome": "NeedsUser",
+      "summary": "You stopped it before it ran."
+    }
+  ]
+}
