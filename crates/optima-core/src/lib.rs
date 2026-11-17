@@ -8,6 +8,7 @@ pub mod detection;
 pub mod discord;
 pub mod error;
 pub mod exports;
+pub mod health;
 pub mod ipc;
 pub mod json;
 pub mod linking;

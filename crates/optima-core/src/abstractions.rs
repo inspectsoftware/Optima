@@ -207,6 +207,46 @@ pub trait HostTuningProbe: Send + Sync {
     fn read_gpu_interrupts(&self) -> Result<Vec<GpuInterruptReading>>;
 }
 
+/// What a launch can lean on when a step goes wrong (ILaunchSupport). Optional: a launch without it
+/// behaves as it always did, and nothing here may ever make a launch fail that would otherwise
+/// have worked.
+pub trait LaunchSupport: Send + Sync {
+    /// Runs before anything on the system is changed: the quick checks, so that a problem this
+    /// session is about to run into is on the issue list first. Bounded; a slow check is left
+    /// behind rather than waited for. `Error::Cancelled` only when `cancel` was set.
+    fn preflight(&self, cancel: &Cancel) -> Result<()>;
+    /// Tries the one repair that can make a failed step worth running again, for the error code
+    /// the step failed with. True when a repair ran and the step should be given its second try.
+    fn try_repair(&self, code: &str, cancel: &Cancel) -> Result<bool>;
+}
+
+/// The system drive and its free space, for the Disk Space check.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriveSpace {
+    /// The drive's root as `DriveInfo.Name` gives it ("C:\").
+    pub name: String,
+    /// Bytes free for this user (`AvailableFreeSpace`).
+    pub available_bytes: u64,
+}
+
+/// Optima's own process as Task Manager would show it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProcessUsage {
+    /// CPU time used so far, in all threads.
+    pub total_processor_time: Duration,
+    pub working_set_bytes: u64,
+    pub threads: u32,
+}
+
+/// What the Disk Space and Optima Overhead checks read from Windows.
+pub trait ResourceProbe: Send + Sync {
+    /// The drive Windows is installed on.
+    fn system_drive(&self) -> Result<DriveSpace>;
+    fn own_process(&self) -> Result<ProcessUsage>;
+    /// The working set of each running Optima.Watchdog process.
+    fn helper_working_sets(&self) -> Vec<u64>;
+}
+
 pub trait RemoteEndpointSource: Send + Sync {
     fn remote_endpoints(&self, process_ids: &[i32]) -> Result<Vec<IpAddr>>;
 }

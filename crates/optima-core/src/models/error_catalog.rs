@@ -504,6 +504,16 @@ pub static ALL: &[ErrorCatalogEntry] = &[
             "Export the log from the Log tab of the Debug page for the full picture",
             "Restart Optima",
         ]),
+    entry(
+        "DETECTION_PATTERN_UNSUPPORTED",
+        "A detection.json pattern is not supported",
+        "A pattern in detection.json uses something this version of Optima cannot read, so Optima set it aside and uses its built-in rule in its place. Detection goes on working with the built-in rule.",
+        "Since 0.9.0 the patterns run on a faster matcher that has no look-around (such as (?=...) or (?!...)) and no backreferences (such as \\1). The built-in rules never use them; a pattern written or edited by hand can.",
+        &[
+            "Nothing has to be done if Google Play Games and the game are still found: the built-in rule is in use",
+            "To use your own pattern again, rewrite it without look-around or backreferences in detection.json under %LOCALAPPDATA%\\Optima",
+            "To go back to the built-in rules for good, remove the field from detection.json",
+        ]),
 ];
 
 /// Lookup by code, ignoring case.

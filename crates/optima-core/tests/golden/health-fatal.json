@@ -1,0 +1,6 @@
+{
+  "At": "2026-10-06T21:01:00.000001+03:00",
+  "Origin": "the UI thread",
+  "Summary": "InvalidOperationException: Could not read C:\\Users\\\u00E9\\config.json \u003Cnow\u003E\n\u0022second line\u0022 \u002B more",
+  "FullText": "System.InvalidOperationException: Could not read C:\\Users\\\u00E9\\config.json \u003Cnow\u003E\n\u0022second line\u0022 \u002B more"
+}
