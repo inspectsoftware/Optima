@@ -1,0 +1,50 @@
+[package]
+name = "optima-helper"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+# Packaged as Optima.Watchdog.exe (publish.ps1 renames: Cargo binary names cannot hold a dot).
+# No unit tests in the bin: its manifest asks for administrator rights, so a test exe built from it
+# could not start. Everything testable is in the lib.
+[[bin]]
+name = "optima-helper"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+optima-core = { path = "../optima-core" }
+optima-win = { path = "../optima-win" }
+tracing.workspace = true
+# ApplyTweakValues writes its values in the payload's order, as the Dictionary 0.8.8 read did.
+indexmap.workspace = true
+# The helper's log file (HelperLog.cs): one formatted line per event, no ANSI colours.
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+# pnputil's and bcdedit's output, as the C# Regex read it.
+regex.workspace = true
+# The ApplyTweakValues payload (a JSON object of strings), read as strictly as System.Text.Json did.
+serde_json.workspace = true
+# LaunchShield checks the Shield's SHA-256 against the one baked in at build time.
+sha2.workspace = true
+# Win32 calls. Each module adds the features it needs; keep the list sorted.
+windows = { workspace = true, features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_IO",
+    "Win32_System_Performance",
+    "Win32_System_Pipes",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+] }
+
+[build-dependencies]
+sha2.workspace = true
+# The requireAdministrator manifest and the version info, compiled with the SDK's rc.exe and linked
+# into the helper bin only (a lib test exe with that manifest could not start unelevated).
+winresource = "0.1"
