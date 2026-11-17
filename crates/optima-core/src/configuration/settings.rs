@@ -13,9 +13,9 @@ use crate::models::{AppSettings, DEFAULT_BOT_URL, DetectionRules};
 /// The address every configuration from before the community bot carries: a default, never a choice.
 const LEGACY_LOCAL_BOT_ADDRESS: &str = "http://127.0.0.1:5099";
 
-pub struct SettingsService<'a> {
-    paths: &'a AppPaths,
-    store: &'a JsonStore,
+pub struct SettingsService {
+    paths: AppPaths,
+    store: JsonStore,
     state: Mutex<State>,
     rules: Mutex<Option<DetectionRules>>,
 }
@@ -42,9 +42,9 @@ fn migrate(settings: AppSettings) -> AppSettings {
     AppSettings { discord_bot_url: url, discord_bot_url_migrated: true, ..settings }
 }
 
-impl<'a> SettingsService<'a> {
-    pub fn new(paths: &'a AppPaths, store: &'a JsonStore) -> Self {
-        Self { paths, store, state: Mutex::default(), rules: Mutex::default() }
+impl SettingsService {
+    pub fn new(paths: &AppPaths, store: &JsonStore) -> Self {
+        Self { paths: paths.clone(), store: store.clone(), state: Mutex::default(), rules: Mutex::default() }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
@@ -140,7 +140,7 @@ mod tests {
             paths.ensure_created().unwrap();
             Self { _dir: dir, paths, store: JsonStore::new() }
         }
-        fn service(&self) -> SettingsService<'_> {
+        fn service(&self) -> SettingsService {
             SettingsService::new(&self.paths, &self.store)
         }
         fn modified(&self) -> std::time::SystemTime {

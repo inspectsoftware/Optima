@@ -6,7 +6,7 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -34,9 +34,10 @@ fn retried<T>(mut op: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     unreachable!()
 }
 
-#[derive(Default)]
+/// Clones share one write lock: every save in the app goes through it, as through 0.8.8's one JsonStore.
+#[derive(Default, Clone)]
 pub struct JsonStore {
-    gate: Mutex<()>,
+    gate: Arc<Mutex<()>>,
 }
 
 impl JsonStore {

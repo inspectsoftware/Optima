@@ -29,7 +29,7 @@ struct StartSnapshot {
 }
 
 struct Inner {
-    settings: Arc<SettingsService<'static>>,
+    settings: Arc<SettingsService>,
     store: Arc<dyn SessionStore>,
     fetch_profile: FetchProfile<'static>,
     start_snapshot: Mutex<Option<StartSnapshot>>,
@@ -43,12 +43,12 @@ pub struct SessionStatsEnricher {
 }
 
 impl SessionStatsEnricher {
-    pub fn new(settings: Arc<SettingsService<'static>>, store: Arc<dyn SessionStore>, fetch_profile: FetchProfile<'static>) -> Self {
+    pub fn new(settings: Arc<SettingsService>, store: Arc<dyn SessionStore>, fetch_profile: FetchProfile<'static>) -> Self {
         Self::with_settle_delay(settings, store, fetch_profile, SETTLE_DELAY)
     }
 
     fn with_settle_delay(
-        settings: Arc<SettingsService<'static>>,
+        settings: Arc<SettingsService>,
         store: Arc<dyn SessionStore>,
         fetch_profile: FetchProfile<'static>,
         settle_delay: Duration,

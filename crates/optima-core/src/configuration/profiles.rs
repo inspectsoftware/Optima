@@ -81,15 +81,15 @@ impl std::fmt::Display for ProfileError {
 
 impl std::error::Error for ProfileError {}
 
-pub struct ProfileService<'a> {
-    paths: &'a AppPaths,
-    store: &'a JsonStore,
+pub struct ProfileService {
+    paths: AppPaths,
+    store: JsonStore,
     profiles: Mutex<Option<Vec<LaunchProfile>>>,
 }
 
-impl<'a> ProfileService<'a> {
-    pub fn new(paths: &'a AppPaths, store: &'a JsonStore) -> Self {
-        Self { paths, store, profiles: Mutex::default() }
+impl ProfileService {
+    pub fn new(paths: &AppPaths, store: &JsonStore) -> Self {
+        Self { paths: paths.clone(), store: store.clone(), profiles: Mutex::default() }
     }
 
     fn cached(&self) -> io::Result<std::sync::MutexGuard<'_, Option<Vec<LaunchProfile>>>> {
@@ -272,7 +272,7 @@ mod tests {
             paths.ensure_created().unwrap();
             Self { dir, paths, store: JsonStore::new() }
         }
-        fn service(&self) -> ProfileService<'_> {
+        fn service(&self) -> ProfileService {
             ProfileService::new(&self.paths, &self.store)
         }
     }

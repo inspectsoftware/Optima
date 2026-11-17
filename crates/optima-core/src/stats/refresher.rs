@@ -92,7 +92,7 @@ const UNREACHABLE_MESSAGE: &str = "The stats API could not be reached just now. 
 
 pub struct SessionStatsRefresher<'a> {
     store: &'a dyn SessionStore,
-    settings: &'a SettingsService<'a>,
+    settings: &'a SettingsService,
     fetch_profile: FetchProfile<'a>,
     run_in_progress: Box<dyn Fn() -> bool + Send + Sync + 'a>,
 }
@@ -104,7 +104,7 @@ impl<'a> SessionStatsRefresher<'a> {
     /// wrong session, and listed a second time when the run ended.
     pub fn new(
         store: &'a dyn SessionStore,
-        settings: &'a SettingsService<'a>,
+        settings: &'a SettingsService,
         fetch_profile: FetchProfile<'a>,
         run_in_progress: Box<dyn Fn() -> bool + Send + Sync + 'a>,
     ) -> Self {
@@ -560,7 +560,7 @@ mod tests {
         }
 
         /// Answers with the fixture's profile and counts the queries.
-        fn refresher<'a>(&'a self, settings: &'a SettingsService<'a>, running: bool) -> SessionStatsRefresher<'a> {
+        fn refresher<'a>(&'a self, settings: &'a SettingsService, running: bool) -> SessionStatsRefresher<'a> {
             let fetch: FetchProfile = Box::new(move |ign, _, _| {
                 self.queries.lock().unwrap().push(ign.to_string());
                 self.profile.lock().unwrap().clone()
@@ -569,7 +569,7 @@ mod tests {
         }
 
         /// Answers with each reading in turn.
-        fn refresher_reading<'a>(&'a self, settings: &'a SettingsService<'a>, readings: Vec<Option<CopsPlayerProfile>>) -> SessionStatsRefresher<'a> {
+        fn refresher_reading<'a>(&'a self, settings: &'a SettingsService, readings: Vec<Option<CopsPlayerProfile>>) -> SessionStatsRefresher<'a> {
             let readings = Mutex::new(VecDeque::from(readings));
             let fetch: FetchProfile = Box::new(move |ign, _, _| {
                 self.queries.lock().unwrap().push(ign.to_string());
@@ -578,7 +578,7 @@ mod tests {
             SessionStatsRefresher::new(&self.store, settings, fetch, Box::new(|| false))
         }
 
-        fn settings(&self) -> SettingsService<'_> {
+        fn settings(&self) -> SettingsService {
             SettingsService::new(&self.paths, &self.json)
         }
 
