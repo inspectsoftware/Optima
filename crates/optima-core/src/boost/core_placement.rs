@@ -7,18 +7,7 @@
 
 /// One logical processor as Windows' CPU set table describes it. `scheduling_class` is Windows'
 /// own ranking of the cores (higher is faster); `l3_bytes` is the last-level cache it shares.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LogicalCpu {
-    pub id: u32,
-    pub group: u16,
-    pub logical_index: u8,
-    pub core: u8,
-    pub last_level_cache: u8,
-    pub efficiency_class: u8,
-    pub scheduling_class: u8,
-    pub reserved: bool,
-    pub l3_bytes: i64,
-}
+pub use crate::models::LogicalCpu;
 
 /// The CPU sets the game is given, the logical processors they are, how many physical cores that
 /// is out of all and why; and the CPU sets left to everything else (where held-back programs go).

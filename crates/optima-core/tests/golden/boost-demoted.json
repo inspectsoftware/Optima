@@ -1,0 +1,18 @@
+[
+  {
+    "processId": 7,
+    "processName": "chrome",
+    "originalPriority": "AboveNormal",
+    "originalAffinityMask": 255,
+    "powerThrottlingWasEnabled": true,
+    "startTime": "2026-11-13T13:55:42.0668597+01:00"
+  },
+  {
+    "processId": 8,
+    "processName": "msedge",
+    "originalPriority": "Unchanged",
+    "originalAffinityMask": 0,
+    "powerThrottlingWasEnabled": false,
+    "startTime": null
+  }
+]

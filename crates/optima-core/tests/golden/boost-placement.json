@@ -1,0 +1,33 @@
+{
+  "processes": [
+    {
+      "processId": 4242,
+      "startedAt": "2026-11-13T13:55:42.0668597+01:00",
+      "previous": [
+        1,
+        2
+      ],
+      "placed": [
+        4,
+        5,
+        6
+      ],
+      "threads": [
+        {
+          "threadId": 100,
+          "createdAt": 133000000000000000,
+          "cpuSetIds": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "processId": 5000,
+      "startedAt": null,
+      "previous": null,
+      "placed": null,
+      "threads": null
+    }
+  ]
+}

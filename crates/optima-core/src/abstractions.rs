@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::net::IpAddr;
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use crate::error::{Cancel, Guid, Result, UserFriendlyError};
 use crate::ipc::{IpcEvent, IpcRequest, IpcResponse};
 use crate::json::Stamp;
@@ -126,14 +128,19 @@ pub struct RunningProcess {
     pub started_at: Option<Stamp>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One thread's own CPU sets, with its creation time (a FILETIME), which tells it from a later
+/// thread given its id. In recovery/boost-placement.json.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ThreadCpuSets {
     pub thread_id: i32,
     pub created_at: i64,
     pub cpu_set_ids: Vec<u32>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// recovery/boost-coreparking.json.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CoreParkingSnapshot {
     pub scheme: Guid,
     pub ac_min_cores_percent: u32,
@@ -141,7 +148,9 @@ pub struct CoreParkingSnapshot {
 }
 
 /// What raising the power floor changed; a value already where the floor wants it is none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// recovery/boost-power-floor.json.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PowerFloorSnapshot {
     pub scheme: Guid,
     pub ac_min_processor_percent: Option<u32>,

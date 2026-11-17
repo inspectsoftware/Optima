@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use crate::launch::{BackgroundDemotionStatus, GameExtrasStatus, PriorityGuardStatus, TimerResolutionStatus, WifiScanStatus};
 use crate::models::AppSettings;
 
 /// One Boost switch as the session history knows it: the stored key, the name the page shows,
@@ -72,7 +73,6 @@ struct State {
 /// at the session's end are no good for this (the game has left and every boost has let go), so
 /// each status change is watched as it happens: a switch counts as applied if its service reported
 /// itself working at any point between `begin` and `end`, or already was when the session began.
-// shortcut: the typed Observe overloads (PriorityGuardStatus, TimerResolutionStatus, ...) come with the Launch services' port; until then callers pass `observe(key, working)`.
 #[derive(Default)]
 pub struct BoostSessionRecorder {
     state: Mutex<State>,
@@ -132,6 +132,35 @@ impl BoostSessionRecorder {
         }
     }
 
+    // The same tests the BOOST page's pills use for "working". The guard stands down while an Optima
+    // session keeps the priority itself, and every saved session is one, so it only counts when it held.
+    pub fn observe_priority_guard(&self, status: &PriorityGuardStatus) {
+        self.observe(features::PRIORITY, status.enabled && !status.session_owned && status.process_count > 0);
+    }
+
+    pub fn observe_timer(&self, status: &TimerResolutionStatus) {
+        self.observe(features::TIMER, status.enabled && status.holding);
+    }
+
+    pub fn observe_demotion(&self, status: &BackgroundDemotionStatus) {
+        self.observe(features::DEMOTE, status.enabled && status.process_count > 0);
+    }
+
+    pub fn observe_wifi(&self, status: &WifiScanStatus) {
+        self.observe(features::WIFI, status.enabled && status.held());
+    }
+
+    /// Cores already awake (a High Performance plan) and a power floor the plan already has are
+    /// left out on purpose: the sessions with the switch off had the same, so they are not "with" it.
+    pub fn observe_extras(&self, status: &GameExtrasStatus) {
+        let mut s = self.state();
+        Self::observe_in(&mut s, features::CORES, status.cores_enabled && status.cores_held);
+        Self::observe_in(&mut s, features::PLACEMENT, status.placement_enabled && status.placement_applied);
+        Self::observe_in(&mut s, features::POWER_FLOOR, status.power_floor_enabled && status.power_floor_held);
+        Self::observe_in(&mut s, features::GPU, status.gpu_enabled && status.gpu_applied && !status.gpu_already_set);
+        Self::observe_in(&mut s, features::GPU_PRIORITY, status.gpu_priority_enabled && status.gpu_priority_raised > 0);
+    }
+
     /// The memory cleaner, from its state and the helper's count of purges. Running is not enough:
     /// with plenty of free memory it watches a whole match and never purges, as a session with it
     /// off does too. So it counts only when the count goes up while it runs.
@@ -187,15 +216,28 @@ mod tests {
         }
     }
 
-    // The C# tests pass the services' statuses; here each is the switch's working state that
-    // status maps to (TimerResolutionStatus(Enabled, Holding, ...) -> Enabled && Holding, ...).
+    fn timer(holding: bool) -> TimerResolutionStatus {
+        TimerResolutionStatus { enabled: true, holding, requested_ms: 1.0, applied_ms: holding.then_some(1.0), current_ms: 1.0, reaches_game: true }
+    }
+
+    fn gpu_on(already_set: bool) -> GameExtrasStatus {
+        GameExtrasStatus { gpu_enabled: true, gpu_applied: true, game_path: Some("game.exe".into()), gpu_already_set: already_set, ..Default::default() }
+    }
+
+    fn demoting() -> BackgroundDemotionStatus {
+        BackgroundDemotionStatus { enabled: true, game_on_screen: true, process_count: 4, program_count: 2, demoted: Vec::new() }
+    }
+
+    fn guard(session_owned: bool) -> PriorityGuardStatus {
+        PriorityGuardStatus { enabled: true, wanted: crate::models::ProcessPriorityLevel::High, process_count: 1, session_owned, ..Default::default() }
+    }
 
     #[test]
     fn a_switch_that_worked_once_during_the_session_counts_as_applied_even_after_it_let_go() {
         let r = BoostSessionRecorder::new();
         r.begin(None);
-        r.observe(TIMER, true);
-        r.observe(TIMER, false);
+        r.observe_timer(&timer(true));
+        r.observe_timer(&timer(false));
         let record = r.end(Some(&all_on())).unwrap();
         assert!(record.applied.iter().any(|k| k == TIMER));
         assert!(!record.applied.iter().any(|k| k == GPU));
@@ -205,10 +247,7 @@ mod tests {
     #[test]
     fn what_was_already_working_when_the_session_began_is_counted_and_what_worked_before_only_is_not() {
         let r = BoostSessionRecorder::new();
-        // GameExtrasStatus(cores off, gpu enabled and applied)
-        for (key, on) in [(CORES, false), (PLACEMENT, false), (POWER_FLOOR, false), (GPU, true), (GPU_PRIORITY, false)] {
-            r.observe(key, on);
-        }
+        r.observe_extras(&gpu_on(false));
         r.observe(STANDBY, true);
         r.observe(STANDBY, false);
         r.begin(None);
@@ -230,7 +269,7 @@ mod tests {
     fn with_the_master_switch_off_nothing_is_on_and_nothing_counts_as_applied() {
         let r = BoostSessionRecorder::new();
         r.begin(None);
-        r.observe(DEMOTE, true);
+        r.observe_demotion(&demoting());
         let record = r.end(Some(&AppSettings { boost_enabled: false, ..all_on() })).unwrap();
         assert!(record.on.is_empty() && record.applied.is_empty());
     }
@@ -240,6 +279,56 @@ mod tests {
         let r = BoostSessionRecorder::new();
         r.begin(None);
         assert_eq!(r.end(None), None);
+    }
+
+    #[test]
+    fn each_status_maps_to_its_switch_only_when_it_really_did_something() {
+        let r = BoostSessionRecorder::new();
+        r.begin(None);
+        // The guard standing down for the session, cores already awake and a floor the plan
+        // already had do nothing a session with the switch off would not have had too.
+        r.observe_priority_guard(&guard(true));
+        r.observe_extras(&GameExtrasStatus {
+            cores_enabled: true,
+            cores_already_awake: true,
+            power_floor_enabled: true,
+            power_floor_already_set: true,
+            ..Default::default()
+        });
+        assert!(r.end(Some(&all_on())).unwrap().applied.is_empty());
+
+        r.begin(None);
+        r.observe_priority_guard(&guard(false));
+        r.observe_demotion(&BackgroundDemotionStatus { process_count: 3, program_count: 1, ..demoting() });
+        r.observe_wifi(&WifiScanStatus {
+            enabled: true,
+            game_on_screen: true,
+            has_wifi: true,
+            interfaces: vec![crate::abstractions::WifiInterfaceHold { name: "Wi-Fi".into(), streaming_mode: true, scan_paused: false }],
+        });
+        r.observe_extras(&GameExtrasStatus {
+            cores_enabled: true,
+            cores_held: true,
+            placement_enabled: true,
+            placement_applied: true,
+            gpu_priority_enabled: true,
+            gpu_priority_raised: 1,
+            power_floor_enabled: true,
+            power_floor_held: true,
+            ..gpu_on(false)
+        });
+        let record = r.end(Some(&all_on())).unwrap();
+
+        assert_eq!(record.applied, [PRIORITY, DEMOTE, WIFI, CORES, PLACEMENT, POWER_FLOOR, GPU, GPU_PRIORITY]);
+    }
+
+    #[test]
+    fn a_high_performance_preference_the_player_set_themselves_does_not_count_as_applied() {
+        let r = BoostSessionRecorder::new();
+        r.begin(None);
+        r.observe_extras(&gpu_on(true));
+
+        assert!(!r.end(Some(&all_on())).unwrap().applied.iter().any(|k| k == GPU));
     }
 
     #[test]
@@ -263,7 +352,7 @@ mod tests {
     fn a_switch_turned_off_before_the_session_ended_counts_as_neither_on_nor_off() {
         let r = BoostSessionRecorder::new();
         r.begin(Some(&all_on()));
-        r.observe(TIMER, true);
+        r.observe_timer(&timer(true));
         let record = r.end(Some(&AppSettings { boost_enabled: false, ..all_on() })).unwrap();
         assert!(record.on.iter().any(|k| k == TIMER));
         assert_eq!(record.on.len(), ALL_FEATURES.len());
@@ -274,8 +363,8 @@ mod tests {
     fn a_switch_turned_on_during_the_session_counts_as_neither_on_nor_off_even_if_it_worked() {
         let r = BoostSessionRecorder::new();
         r.begin(Some(&AppSettings { boost_timer_resolution_enabled: false, ..all_on() }));
-        r.observe(TIMER, true);
-        r.observe(DEMOTE, true);
+        r.observe_timer(&timer(true));
+        r.observe_demotion(&demoting());
         let record = r.end(Some(&all_on())).unwrap();
         assert!(record.on.iter().any(|k| k == TIMER));
         assert_eq!(record.applied, [DEMOTE]);

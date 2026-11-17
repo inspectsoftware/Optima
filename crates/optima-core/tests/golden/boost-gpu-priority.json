@@ -1,0 +1,14 @@
+{
+  "processes": [
+    {
+      "processId": 4242,
+      "startedAt": "2026-11-13T13:55:42.0668597+01:00",
+      "previous": 2
+    },
+    {
+      "processId": 4243,
+      "startedAt": null,
+      "previous": 0
+    }
+  ]
+}
