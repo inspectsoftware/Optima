@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/optima-app", "crates/optima-core", "crates/optima-sign", "crates/optima-win"]
+members = ["crates/optima-app", "crates/optima-core", "crates/optima-helper", "crates/optima-sign", "crates/optima-win"]
 
 [workspace.package]
 version = "0.9.0"
