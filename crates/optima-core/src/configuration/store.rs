@@ -125,14 +125,14 @@ impl JsonStore {
             warn!(path = %path.display(), error = %q, "could not quarantine corrupt file");
         }
         let Some(recovered) = recovered else {
-            error!(path = %path.display(), error = %e, "corrupt JSON; renamed aside, using defaults");
+            error!(code = "settings-corrupt", path = %path.display(), error = %e, "corrupt JSON; renamed aside, using defaults");
             return None;
         };
         if let Err(c) = fs::copy(&backup, path) {
             // The values are in memory and the next save writes them; only the file is late.
             debug!(path = %path.display(), error = %c, "could not put the backup back in place");
         }
-        warn!(path = %path.display(), error = %e, "corrupt JSON; recovered from the backup of the previous save");
+        warn!(code = "settings-recovered", path = %path.display(), error = %e, "corrupt JSON; recovered from the backup of the previous save");
         Some(recovered)
     }
 }
