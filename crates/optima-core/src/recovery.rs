@@ -54,7 +54,7 @@ impl RecoveryService {
                     std::thread::sleep(self.retry_delay);
                 }
                 Err(e) => {
-                    error!(error = %e, "Failed restoring {what}, continuing with remaining restore steps");
+                    error!(code = "restore-step-failed", error = %e, "Failed restoring {what}, continuing with remaining restore steps");
                     return Ok(false);
                 }
             }

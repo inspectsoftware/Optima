@@ -5,9 +5,9 @@
 use std::sync::Arc;
 
 use crate::abstractions::{DiagnosticCheck, PowerProfileService, check_scope};
-use crate::error::{Cancel, Guid, Result};
-use crate::models::{DiagnosticResult, DiagnosticStatus, LaunchProfile, PowerPlanKind, PowerScheme};
-use crate::text;
+use crate::error::{Cancel, Result};
+use crate::launch::power_plan::resolve_nearest;
+use crate::models::{DiagnosticResult, DiagnosticStatus, LaunchProfile, PowerPlanKind};
 
 /// The selected profile, as `ProfileService.GetProfileAsync(settings.SelectedProfileName)` gives it.
 pub type SelectedProfile = Box<dyn Fn() -> Result<LaunchProfile> + Send + Sync>;
@@ -79,28 +79,6 @@ impl DiagnosticCheck for PowerPlanCheck {
     }
 }
 
-/// PowerPlanPolicy.ResolveNearest (Launch/PowerPlanPolicy.cs), which belongs to the launch module:
-/// the listed plan for the choice, or where Ultimate Performance cannot be had, High performance.
-/// Only a plan Windows lists can be the answer.
-fn resolve_nearest(kind: PowerPlanKind, listed: &[PowerScheme]) -> Option<Guid> {
-    resolve(kind, listed).or_else(|| (kind == PowerPlanKind::UltimatePerformance).then(|| resolve(PowerPlanKind::HighPerformance, listed)).flatten())
-}
-
-fn resolve(kind: PowerPlanKind, listed: &[PowerScheme]) -> Option<Guid> {
-    let guid = |text| Guid::parse(text).expect("well-known power plan GUID");
-    let by_id = |id: Guid| listed.iter().any(|s| s.id == id).then_some(id);
-    match kind {
-        PowerPlanKind::Balanced => by_id(guid("381b4222-f694-41f0-9685-ff5bb260df2e")),
-        // A vendor's own high performance plan carries another GUID; its name is all there is to go on.
-        PowerPlanKind::HighPerformance => by_id(guid("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"))
-            .or_else(|| listed.iter().find(|s| text::contains_ignore_case(&s.name, "high performance")).map(|s| s.id)),
-        PowerPlanKind::UltimatePerformance => {
-            by_id(guid("e9a42b02-d5df-448d-aa00-03f14749eb61")).or_else(|| by_id(guid("0b71a3c5-6d2e-4f0a-9c1b-5e8f2a7d4c10")))
-        }
-        PowerPlanKind::Unchanged => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
@@ -108,7 +86,8 @@ mod tests {
     use super::*;
     use crate::configuration::store::tests::TempDir;
     use crate::configuration::{AppPaths, JsonStore, ProfileService, SettingsService};
-    use crate::models::AppSettings;
+    use crate::error::Guid;
+    use crate::models::{AppSettings, PowerScheme};
 
     struct FakePower {
         listed: Mutex<Vec<PowerScheme>>,

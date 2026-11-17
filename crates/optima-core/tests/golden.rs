@@ -266,3 +266,41 @@ fn the_sessions_pdf_is_written_as_0_8_8_writes_it() {
     same(&simple_pdf(&rows, "Optima sessions"), &golden("simple-pdf-pages.pdf"), "simple-pdf-pages.pdf");
     same(&simple_pdf::<&str>(&[], "Optima sessions"), &golden("simple-pdf-empty.pdf"), "simple-pdf-empty.pdf");
 }
+/// The Boost recovery journals, as 0.8.8's JsonStore wrote them (written by 0.8.8's own types): a
+/// 0.8.8 crash is read and put back by 0.9.0, and what 0.9.0 writes 0.8.8 reads back the same.
+#[test]
+fn the_boost_journals_round_trip_as_0_8_8_writes_them() {
+    use optima_core::abstractions::{CoreParkingSnapshot, PowerFloorSnapshot};
+    use optima_core::launch::{GpuPreferenceLedger, GpuPriorityLedger, PlacementLedger};
+    use optima_core::models::{ProcessPriorityLevel, ProcessStateSnapshot};
+
+    fn round_trip<T: serde::de::DeserializeOwned + serde::Serialize>(name: &str) -> T {
+        let bytes = golden(name);
+        let read: T = json::from_slice(&bytes).unwrap().unwrap();
+        same(&json::to_indented(&read), &bytes, name);
+        read
+    }
+
+    let parking: CoreParkingSnapshot = round_trip("boost-coreparking.json");
+    assert_eq!((parking.scheme.to_string().as_str(), parking.ac_min_cores_percent, parking.dc_min_cores_percent), ("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", 10, 5));
+
+    let floor: PowerFloorSnapshot = round_trip("boost-power-floor.json");
+    assert_eq!((floor.ac_min_processor_percent, floor.ac_usb_suspend, floor.dc_usb_suspend), (Some(5), Some(2), None));
+
+    let gpu: GpuPreferenceLedger = round_trip("boost-gpu.json");
+    assert_eq!((gpu.executable_path.as_str(), gpu.previous.as_deref()), (r"C:\Program Files\Google\Play Games\current\emulator\crosvm.exe", Some("1")));
+
+    let placement: PlacementLedger = round_trip("boost-placement.json");
+    let (first, second) = (&placement.processes[0], &placement.processes[1]);
+    assert_eq!((first.process_id, first.previous.as_deref(), first.placed.as_deref()), (4242, Some(&[1, 2][..]), Some(&[4, 5, 6][..])));
+    assert_eq!(first.started_at.as_ref().and_then(|s| s.unix_ticks()), Some(1_794_574_542 * 10_000_000 + 668_597));
+    assert_eq!(first.threads.as_ref().unwrap()[0].created_at, 133_000_000_000_000_000);
+    assert_eq!((second.process_id, &second.started_at, &second.threads), (5000, &None, &None));
+
+    let raised: GpuPriorityLedger = round_trip("boost-gpu-priority.json");
+    assert_eq!(raised.processes.iter().map(|p| (p.process_id, p.previous)).collect::<Vec<_>>(), [(4242, 2), (4243, 0)]);
+
+    let demoted: Vec<ProcessStateSnapshot> = round_trip("boost-demoted.json");
+    assert_eq!((demoted[0].original_priority, demoted[0].original_affinity_mask, demoted[0].power_throttling_was_enabled), (ProcessPriorityLevel::AboveNormal, 255, true));
+    assert_eq!((demoted[1].process_name.as_str(), demoted[1].start_time.is_none()), ("msedge", true));
+}

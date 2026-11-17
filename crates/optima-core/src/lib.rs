@@ -12,6 +12,7 @@ pub mod exports;
 pub mod health;
 pub mod ipc;
 pub mod json;
+pub mod launch;
 pub mod linking;
 pub mod models;
 pub mod monitoring;
