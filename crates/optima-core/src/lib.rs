@@ -3,12 +3,15 @@
 
 pub mod abstractions;
 pub mod configuration;
+pub mod crashes;
+pub mod detection;
 pub mod discord;
 pub mod error;
 pub mod exports;
 pub mod ipc;
 pub mod json;
 pub mod models;
+pub mod monitoring;
 pub mod network;
 pub mod statistics;
 pub mod stats;

@@ -16,6 +16,8 @@ sha2 = "0.10"
 tracing = "0.1"
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8", "std"] }
 base64 = "0.22"
+# detection.json patterns and the log parsers (INF files, GPG's logcat), as .NET Regex did.
+regex = "1"
 
 [profile.release]
 codegen-units = 1
