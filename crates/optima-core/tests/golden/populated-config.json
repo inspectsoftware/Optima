@@ -1,0 +1,122 @@
+{
+  "firstRunCompleted": true,
+  "selectedProfileName": "M\u00F3j profil \u003C1\u003E",
+  "gamePriority": "High",
+  "boostPriorityGuardEnabled": false,
+  "boostEnabled": true,
+  "boostStandbyCleanerEnabled": true,
+  "boostStandbyFreeBelowMb": 2048,
+  "boostStandbyAboveMb": 512,
+  "boostTimerResolutionEnabled": true,
+  "boostTimerResolution": "0.5",
+  "boostDemoteBackgroundEnabled": true,
+  "boostDemoteProcessNames": [
+    "chrome",
+    "\u0414\u0438\u0441\u043A\u043E\u0440\u0434"
+  ],
+  "boostKeepCoresAwake": true,
+  "boostGpuHighPerformance": true,
+  "boostCorePlacement": true,
+  "boostWifiScanPaused": true,
+  "boostGpuPriorityHigh": true,
+  "boostPowerFloor": true,
+  "boostGamePath": "C:\\Program Files\\Google\\Play Games\\current\\emulator\\crosvm.exe",
+  "boostGpuLeftoverChecked": true,
+  "theme": "Light",
+  "accentColor": "#6FB7E8",
+  "playerIgn": "Kaito\u2122 \u0022the\u0022 \u0027one\u0027 \u0026 \u003Cco\u003E",
+  "playerAccountId": 1234567890123,
+  "savedAccounts": [
+    {
+      "key": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "ign": "Kaito",
+      "accountId": 42,
+      "label": "main",
+      "displayName": "main"
+    },
+    {
+      "key": "00000000000000000000000000000001",
+      "ign": "",
+      "accountId": null,
+      "label": null,
+      "displayName": ""
+    }
+  ],
+  "homeWidgets": [
+    "status",
+    "performance",
+    "boost"
+  ],
+  "autoRelaunchOnCrash": true,
+  "lastAutoRelaunchAt": "2026-11-13T15:59:02.1234567+02:00",
+  "sessionTweakGameBarOff": true,
+  "sessionTweakFseOff": true,
+  "discordPresenceEnabled": false,
+  "discordPresenceInLauncher": false,
+  "discordPresenceDetail": "Full",
+  "discordPresenceOptions": {
+    "showPlayerName": true,
+    "showRank": true,
+    "showRankEmblem": true,
+    "showRankedRecord": true,
+    "showRankedRating": true,
+    "showElapsedTime": true,
+    "statusDisplay": "Name"
+  },
+  "discordApplicationId": "1",
+  "discordBotUrl": "http://127.0.0.1:5099",
+  "discordBotUrlMigrated": true,
+  "discordBotWebhookUrl": "https://discord.com/api/webhooks/1/abc?x=1\u0026y=2",
+  "discordBotLinkTag": "user#0001",
+  "discordBotLinkedPlayer": "Kaito",
+  "discordBotLinkedAt": "2026-01-02T03:04:05+00:00",
+  "discordBotLinkEnrolled": true,
+  "lastKnownGameVersion": "1.90.0",
+  "developerMode": true,
+  "minimumLogLevel": "Debug",
+  "autoRepair": "SafeOnly",
+  "virtualDisplayProvider": "MttVdd",
+  "virtualDisplayEnabled": true,
+  "virtualDisplayAwaitsDriver": true,
+  "virtualDisplayWidth": 2560,
+  "virtualDisplayHeight": 1440,
+  "virtualDisplayRefreshRate": 165,
+  "driverRestartAskedAt": "2026-11-13T10:00:00.5-05:00",
+  "askAboutDriverOnExit": false,
+  "enableFrametimeCapture": false,
+  "cachedGpgInstallDirectory": "C:\\Program Files\\Google\\Play Games",
+  "cachedGameLaunchUri": "googleplaygames://launch/?id=com.criticalforce.criticalops\u0026lid=1\u0026pid=1",
+  "vddSettingsPath": "C:\\VirtualDisplayDriver\\vdd_settings.xml",
+  "displayOverrides": {
+    "\\\\?\\DISPLAY#Default_Monitor#zz": {
+      "customName": "Desk",
+      "sortIndex": 1,
+      "hidden": false,
+      "isEmpty": false
+    },
+    "\\\\.\\DISPLAY2": {
+      "customName": null,
+      "sortIndex": null,
+      "hidden": true,
+      "isEmpty": false
+    },
+    "a-empty": {
+      "customName": null,
+      "sortIndex": null,
+      "hidden": false,
+      "isEmpty": true
+    }
+  },
+  "hideInactiveDisplays": true,
+  "keepInTrayOnClose": true,
+  "checkForUpdatesAtStart": false,
+  "followWindowsMotion": false,
+  "animations": "Off",
+  "railCollapsed": true,
+  "startWithWindows": true,
+  "boostAtStart": true,
+  "networkReferenceHost": "8.8.8.8",
+  "enableWatchMode": true,
+  "useMockMetricsProvider": true,
+  "lastCrashSeenAt": "2026-11-13T00:00:00.0000001+00:00"
+}

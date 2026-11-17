@@ -24,3 +24,6 @@ vendor/shield/*.exe
 # Local archives and tool folders
 *.rar
 .freebuff/
+
+# Rust build output
+/target/

@@ -1,0 +1,24 @@
+[
+  {
+    "name": "Moje 1440p",
+    "description": "tab\there\nnew line\u0001 and a \\ backslash",
+    "display": {
+      "virtualDisplay": true,
+      "width": 2560,
+      "height": 1440,
+      "refreshRate": 165,
+      "makePrimary": true
+    },
+    "performance": {
+      "powerPlan": "UltimatePerformance",
+      "priority": "Idle",
+      "disablePowerThrottling": true,
+      "cpuAffinityMask": 18446744073709551615,
+      "cleanupProcessNames": [
+        "Steam.exe",
+        "emoji\uD83D\uDE00.exe"
+      ]
+    },
+    "isBuiltIn": false
+  }
+]

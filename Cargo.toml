@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/optima-core"]
+
+[workspace.package]
+version = "0.9.0"
+edition = "2024"
+license-file = "LICENSE"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+indexmap = { version = "2", features = ["serde"] }
+sha2 = "0.10"
+tracing = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
