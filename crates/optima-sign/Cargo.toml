@@ -1,0 +1,16 @@
+[package]
+name = "optima-sign"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+# The payload, the version and the check the app makes (updates::payload / verify / PUBLIC_KEY).
+optima-core = { path = "../optima-core" }
+# pem: the key file is PKCS#8 PEM, as .NET's ExportPkcs8PrivateKeyPem writes it.
+p256 = { workspace = true, features = ["pem"] }
+sha2.workspace = true
+base64.workspace = true
+# keygen only: OsRng, the operating system's random numbers, for the new private key.
+rand_core = { version = "0.6", features = ["getrandom"] }
