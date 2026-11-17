@@ -1,0 +1,411 @@
+// The buttons of Themes/Controls.xaml: PrimaryButton, SecondaryButton, DangerButton, GhostButton,
+// ChipButton, CaptionButton (IconButton here) and NavButton. Hover and press are layers that fade
+// over the resting ground (Flow.Show, Motion.fast); a pressed button sinks a pixel (Flow.Sink).
+import { Theme, Motion } from "theme.slint";
+import { ChamferShape, ChamferLines, FocusRing, TooltipCard } from "glass.slint";
+import { Icon } from "icons.slint";
+
+// What every button shares: click, Space or Enter (one press, one click: held keys do not repeat
+// it), the focus ring for keyboard focus only, the accessible button, and an optional tooltip.
+export component Clickable {
+    in property <bool> enabled: true;
+    // What a screen reader calls it (the visible text, or a name for an icon-only button).
+    in property <string> label;
+    in property <string> tooltip;
+    callback clicked;
+    out property <bool> hovered: ta.has-hover && root.enabled;
+    out property <bool> pressed: ta.pressed && root.enabled;
+    out property <bool> keyboard-focus: fs.has-focus && root.by-keyboard;
+    property <bool> by-keyboard;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.tooltip;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: fs;
+
+    @children
+
+    if root.keyboard-focus: FocusRing {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+    }
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-gained(reason) => { root.by-keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost(reason) => { root.by-keyboard = false; }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                if (!event.repeat) {
+                    root.clicked();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+            clicked => { root.clicked(); }
+            if root.tooltip != "": Tooltip {
+                TooltipCard { text: root.tooltip; }
+            }
+        }
+    }
+}
+
+// The label row of a button: an optional icon and the text, centred.
+component ButtonContent inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> icon;
+    in property <length> font-size: Theme.size-body;
+    in property <int> font-weight: 400;
+    in property <brush> color: Theme.text;
+    in property <length> icon-size: 15px;
+    alignment: center;
+    spacing: 7px;
+    if root.icon != "": Rectangle {
+        width: root.icon-size;
+        Icon {
+            symbol: root.icon;
+            size: root.icon-size;
+            color: root.color;
+        }
+    }
+    if root.text != "": Text {
+        text: root.text;
+        font-family: Theme.font-body;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: root.color;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Style PrimaryButton: the accent, cut, with the glass highlight along its top.
+export component PrimaryButton inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    in property <length> font-size: Theme.size-body;
+    property <float> hover: root.hovered ? 1 : 0;
+    property <float> down: root.pressed ? 1 : 0;
+    animate hover, down { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    label: root.text;
+    min-height: 36px;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    preferred-height: max(36px, content.preferred-height);
+
+    Rectangle {
+        y: root.pressed ? 1px : 0px;
+        animate y { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        height: root.height;
+        ChamferShape {
+            chamfer: Theme.chamfer-control;
+            inset: 0.5;
+            fill: root.enabled ? Theme.accent : transparent;
+            stroke: root.enabled ? transparent : Theme.field-outline;
+            stroke-width: 1px;
+        }
+        if root.hover > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-control;
+            fill: Theme.accent-hover;
+            opacity: root.hover;
+        }
+        if root.down > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-control;
+            fill: Theme.accent-pressed;
+            opacity: root.down;
+        }
+        ChamferLines {
+            chamfer: Theme.chamfer-control;
+            top-line: root.enabled ? Theme.glass-highlight : transparent;
+        }
+        content := ButtonContent {
+            padding-left: 22px;
+            padding-right: 22px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            text: root.text;
+            icon: root.icon;
+            font-size: root.font-size;
+            font-weight: 600;
+            icon-size: root.font-size + 2px;
+            color: root.enabled ? Theme.on-accent : Theme.text-muted;
+        }
+    }
+}
+
+// Style SecondaryButton: one step of glass, and each state adds one more.
+export component SecondaryButton inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    property <float> hover: root.hovered ? 1 : 0;
+    property <float> down: root.pressed ? 1 : 0;
+    animate hover, down { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    label: root.text;
+    min-height: 32px;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    preferred-height: max(32px, content.preferred-height);
+
+    Rectangle {
+        y: root.pressed ? 1px : 0px;
+        animate y { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        height: root.height;
+        ChamferShape {
+            chamfer: Theme.chamfer-control;
+            inset: 0.5;
+            fill: root.enabled ? Theme.glass-surface1 : transparent;
+            stroke: root.enabled ? transparent : Theme.hairline;
+            stroke-width: 1px;
+        }
+        ChamferLines {
+            chamfer: Theme.chamfer-control;
+            top-line: root.enabled ? Theme.glass-border : transparent;
+            bottom-line: root.enabled ? Theme.strip-bottom : transparent;
+        }
+        if root.hover > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-control;
+            fill: Theme.glass-surface1;
+            opacity: root.hover;
+        }
+        if root.hover > 0.004: Rectangle {
+            x: 0;
+            y: Theme.chamfer-control;
+            width: 2px;
+            height: root.height - Theme.chamfer-control;
+            background: Theme.accent;
+            opacity: root.hover;
+        }
+        if root.down > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-control;
+            fill: Theme.glass-surface1;
+            opacity: root.down;
+        }
+        content := ButtonContent {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            text: root.text;
+            icon: root.icon;
+            font-size: Theme.size-value;
+            icon-size: 14px;
+            color: root.enabled ? Theme.text : Theme.text-muted;
+        }
+    }
+}
+
+// Style DangerButton: the secondary button in the failure colour.
+export component DangerButton inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    property <float> hover: root.hovered ? 1 : 0;
+    animate hover { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    label: root.text;
+    min-height: 32px;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    preferred-height: max(32px, content.preferred-height);
+
+    Rectangle {
+        y: root.pressed ? 1px : 0px;
+        animate y { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        height: root.height;
+        ChamferShape {
+            chamfer: Theme.chamfer-control;
+            fill: root.enabled ? Theme.fail.with-alpha(0.1) : transparent;
+        }
+        ChamferLines {
+            chamfer: Theme.chamfer-control;
+            top-line: root.enabled ? Theme.fail.with-alpha(0.35) : transparent;
+        }
+        if root.hover > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-control;
+            fill: Theme.fail.with-alpha(0.1);
+            opacity: root.hover;
+        }
+        if root.hover > 0.004: Rectangle {
+            x: 0;
+            y: Theme.chamfer-control;
+            width: 2px;
+            height: root.height - Theme.chamfer-control;
+            background: Theme.fail;
+            opacity: root.hover;
+        }
+        content := ButtonContent {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            text: root.text;
+            icon: root.icon;
+            font-size: Theme.size-value;
+            icon-size: 14px;
+            color: root.enabled ? Theme.fail : Theme.text-muted;
+        }
+    }
+}
+
+// Style GhostButton: text only; on hover a faint ground and the accent.
+export component GhostButton inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    property <float> hover: root.hovered ? 1 : 0;
+    animate hover { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    label: root.text;
+    min-width: content.min-width;
+    min-height: content.min-height;
+    preferred-width: content.preferred-width;
+    preferred-height: content.preferred-height;
+
+    if root.hover > 0.004: Rectangle {
+        background: Theme.glass-surface1;
+        opacity: root.hover;
+    }
+    content := ButtonContent {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 5px;
+        text: root.text;
+        icon: root.icon;
+        font-size: Theme.size-label;
+        icon-size: 13px;
+        color: !root.enabled ? Theme.hairline : (root.hovered ? Theme.accent : Theme.text-muted);
+    }
+}
+
+// Style ChipButton: a small cut chip; the chosen one fills with the accent (ChipButton's Tag).
+// A row of them is the DEBUG page's tab strip (see TabStrip).
+export component ChipButton inherits Clickable {
+    in property <string> text;
+    in property <bool> chosen;
+    property <float> hover: root.hovered ? 1 : 0;
+    property <float> pick: root.chosen ? 1 : 0;
+    animate hover, pick { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    min-height: 28px;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    preferred-height: max(28px, content.preferred-height);
+
+    Rectangle {
+        y: root.pressed ? 1px : 0px;
+        animate y { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        height: root.height;
+        ChamferShape {
+            chamfer: Theme.chamfer-chip;
+            inset: 0.5;
+            fill: Theme.glass-surface1;
+            stroke: Theme.field-outline;
+            stroke-width: 1px;
+        }
+        if root.hover > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-chip;
+            fill: Theme.glass-surface1;
+            opacity: root.hover;
+        }
+        if root.pick > 0.004: ChamferShape {
+            chamfer: Theme.chamfer-chip;
+            fill: Theme.accent;
+            opacity: root.pick;
+        }
+        content := ButtonContent {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            text: root.text;
+            font-size: Theme.size-label;
+            font-weight: root.chosen ? 600 : 400;
+            color: root.chosen ? Theme.on-accent : (root.hovered ? Theme.text : Theme.text-secondary);
+        }
+    }
+}
+
+// Style CaptionButton (and CaptionButton.Close with `danger`): an icon on a square that lights on
+// hover. Also the plain icon button anywhere else. Give it a `label` for screen readers.
+export component IconButton inherits Clickable {
+    in property <string> icon;
+    in property <length> icon-size: 14px;
+    in property <bool> danger;
+    width: 38px;
+    min-height: 28px;
+    Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        background: !root.hovered ? transparent : (root.danger ? Theme.fail : Theme.glass-surface2);
+    }
+    Icon {
+        symbol: root.icon;
+        size: root.icon-size;
+        color: !root.hovered ? Theme.text-muted : (root.danger ? Theme.background : Theme.text);
+    }
+}
+
+// Style NavButton: a row of the rail, icon and label. The open page's ground and accent edge are
+// the rail's own marker that glides between rows (the shell's), so `active` only lights the text.
+// Collapsed, the label goes and the row shows its name as a tooltip.
+export component NavButton inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> active;
+    in property <bool> collapsed;
+    property <float> hover: root.hovered ? 1 : 0;
+    animate hover { duration: Motion.fast; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    property <brush> fg: root.hovered || root.active ? Theme.text : Theme.text-secondary;
+    label: root.text;
+    tooltip: root.collapsed ? root.text : "";
+    horizontal-stretch: 1;
+    min-height: content.min-height + 2px;
+    preferred-height: content.preferred-height + 2px;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+
+    if root.hover > 0.004: Rectangle {
+        y: 1px;
+        height: parent.height - 2px;
+        background: Theme.glass-surface1;
+        opacity: root.hover;
+    }
+    content := HorizontalLayout {
+        y: 1px;
+        height: parent.height - 2px;
+        padding-left: root.collapsed ? 13px : 12px;
+        padding-right: root.collapsed ? 13px : 10px;
+        padding-top: root.collapsed ? 8px : 7px;
+        padding-bottom: root.collapsed ? 8px : 7px;
+        spacing: root.collapsed ? 0px : 12px;
+        Rectangle {
+            width: 18px;
+            min-height: 17px;
+            Icon {
+                symbol: root.icon;
+                size: 17px;
+                color: root.fg;
+            }
+        }
+        if !root.collapsed: Text {
+            text: root.text;
+            font-family: Theme.font-body;
+            font-size: Theme.size-body;
+            color: root.fg;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+}

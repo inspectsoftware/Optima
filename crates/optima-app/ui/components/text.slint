@@ -1,0 +1,174 @@
+// The text styles of Themes/Controls.xaml (Text.*) and the small read-outs of Components.xaml
+// (Badge, InfoRow, StatusItem, TableRow, Separator). Text.Base trims with an ellipsis.
+import { Theme } from "theme.slint";
+
+export component BodyText inherits Text {
+    font-family: Theme.font-body;
+    font-size: Theme.size-body;
+    color: Theme.text;
+    overflow: elide;
+}
+
+// Text.PageTitle. Put a PageSubtitle under it.
+export component PageTitle inherits Text {
+    font-family: Theme.font-body;
+    font-size: Theme.size-display;
+    font-weight: 600;
+    color: Theme.text;
+    overflow: elide;
+    accessible-role: AccessibleRole.text;
+}
+
+// Text.PageSubtitle (its margin 0,4,0,14 is the page's to keep).
+export component PageSubtitle inherits Text {
+    font-family: Theme.font-mono;
+    font-size: Theme.size-label;
+    color: Theme.text-muted;
+    overflow: elide;
+}
+
+export component SectionHeader inherits Text {
+    font-family: Theme.font-body;
+    font-size: Theme.size-label;
+    font-weight: 600;
+    color: Theme.text-muted;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component LabelText inherits Text {
+    font-family: Theme.font-body;
+    font-size: Theme.size-label;
+    color: Theme.text-muted;
+    overflow: elide;
+}
+
+export component ValueText inherits Text {
+    font-family: Theme.font-mono;
+    font-size: Theme.size-value;
+    color: Theme.text;
+    overflow: elide;
+}
+
+// Text.Metric: the big numbers.
+export component MetricText inherits Text {
+    font-family: Theme.font-mono;
+    font-size: Theme.size-data;
+    color: Theme.text;
+    overflow: elide;
+}
+
+export component MicroText inherits Text {
+    font-family: Theme.font-mono;
+    font-size: Theme.size-micro;
+    color: Theme.text-muted;
+    overflow: elide;
+}
+
+// Text.Prose: wrapped explanations (19 px lines at 13 px).
+export component ProseText inherits Text {
+    font-family: Theme.font-prose;
+    font-size: Theme.size-body;
+    color: Theme.text-secondary;
+    wrap: word-wrap;
+    line-height-factor: 1.1;
+}
+
+// SelectableText: read-only prose that can be selected and copied (Ctrl+C).
+export component SelectableText inherits TextInput {
+    read-only: true;
+    single-line: false;
+    wrap: word-wrap;
+    font-family: Theme.font-body;
+    font-size: Theme.size-micro;
+    color: Theme.text;
+    selection-background-color: Theme.accent;
+    selection-foreground-color: Theme.text;
+}
+
+// Style Badge + Text.Badge: a status word on a faint ground with a 2 px edge in its colour.
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> kind: Theme.text-muted;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    background: Theme.glass-surface1;
+    min-width: label.preferred-width + 16px;
+    preferred-width: label.preferred-width + 16px;
+    height: label.preferred-height + 5px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    Rectangle { x: 0; width: 2px; background: root.kind; }
+    label := Text {
+        x: 9px;
+        y: 2px;
+        text: root.text;
+        font-family: Theme.font-mono;
+        font-size: Theme.size-micro;
+        color: root.kind;
+    }
+}
+
+// InfoRowTemplate: a label on the left, a value on the right.
+export component InfoRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    spacing: 16px;
+    LabelText { text: root.label; vertical-alignment: center; }
+    ValueText {
+        text: root.value;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+}
+
+// StatusItemTemplate: a label on the left, a Badge on the right.
+export component StatusItem inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <color> kind: Theme.ok;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    spacing: 16px;
+    LabelText { text: root.label; vertical-alignment: center; horizontal-stretch: 1; }
+    Badge { text: root.value; kind: root.kind; }
+}
+
+// Style TableRow: a hairline under each row. Text.TableHeader / Text.Cell / Text.CellDim are
+// LabelText, ValueText and ValueText { color: Theme.text-muted; }.
+export component TableRow inherits Rectangle {
+    in property <length> spacing: 8px;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    min-width: lay.min-width;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.hairline; }
+    lay := HorizontalLayout {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: root.spacing;
+        @children
+    }
+}
+
+// Style Separator: a hairline with 6 px above and below.
+export component Separator inherits Rectangle {
+    height: 13px;
+    Rectangle { y: 6px; height: 1px; background: Theme.hairline; }
+}
+
+// Brush.DotLeader: a dotted run between a label and its value, sitting on the text's baseline.
+export component DotLeader inherits Rectangle {
+    horizontal-stretch: 1;
+    min-width: 16px;
+    clip: true;
+    for i in max(0, floor(root.width / 5px)): Rectangle {
+        x: i * 5px;
+        y: root.height - 3.4px;
+        width: 1.4px;
+        height: 1.4px;
+        background: Theme.dot-leader;
+    }
+}

@@ -1,0 +1,110 @@
+// Themes/Palette.Dark.xaml, Palette.Light.xaml and Theme.xaml. WPF writes #AARRGGBB, Slint #RRGGBBAA.
+// The shell sets `dark` and the accent family (apply_theme! in src/components/mod.rs, which also
+// darkens a very light accent on the light ground, as ThemeService did); everything else follows.
+export global Theme {
+    in property <bool> dark: true;
+    in property <color> accent: #e8b45a;
+    in property <color> accent-hover: #ebbd6e;
+    in property <color> accent-pressed: #d1a251;
+    in property <color> accent-glow: #e8b45a59;
+    in property <color> on-accent: #000000;
+
+    out property <color> background: root.dark ? #050505 : #f2f1ee;
+    out property <color> window-ground: root.dark ? #050505f2 : #f2f1eed9;
+    out property <color> surface: root.dark ? #0e0e0e : #faf9f7;
+    out property <color> surface-raised: root.dark ? #141414 : #ffffff;
+    out property <color> hairline: root.dark ? #262626 : #ddd9d2;
+    out property <color> hairline-strong: root.dark ? #3a3a3a : #c9c4ba;
+    out property <color> deep: root.dark ? #000000 : #e9e7e2;
+    out property <color> text-muted: root.dark ? #8f8f8f : #6b675e;
+    out property <color> text-secondary: root.dark ? #b4b4b4 : #55514a;
+    out property <color> text: root.dark ? #ededed : #26241f;
+    out property <color> ok: root.dark ? #82c097 : #39734c;
+    out property <color> warn: root.dark ? #d9b36a : #8a661c;
+    out property <color> fail: root.dark ? #e08a8a : #a84848;
+    out property <color> info: root.dark ? #8fa8cc : #44618f;
+    out property <color> chroma-red: root.dark ? #ff5a46 : #d94a38;
+    out property <color> chroma-blue: root.dark ? #5a96ff : #3f78d6;
+    out property <color> glass-tint: root.dark ? #ffffff0c : #ffffff26;
+
+    out property <color> glass-surface1: root.dark ? #ffffff0f : #0000000a;
+    out property <color> glass-surface2: root.dark ? #ffffff1a : #00000012;
+    out property <color> glass-surface3: root.dark ? #ffffff26 : #0000001a;
+    out property <color> glass-border: root.dark ? #ffffff2b : #0000001f;
+    out property <color> glass-highlight: root.dark ? #ffffff59 : #ffffff66;
+    out property <brush> glass-specular: root.dark
+        ? @linear-gradient(180deg, #ffffff66 0%, #ffffff2b 25%, #ffffff1f 100%)
+        : @linear-gradient(180deg, #ffffffb3 0%, #00000024 25%, #0000001f 100%);
+    // The glass tint with the constant top sheen of the old shader (Effects/Glass.hlsl).
+    out property <brush> glass-fill: root.dark
+        ? @linear-gradient(180deg, #ffffff14 0%, #ffffff0c 22%, #ffffff09 100%)
+        : @linear-gradient(180deg, #ffffff4d 0%, #ffffff26 22%, #ffffff1f 100%);
+
+    out property <color> strip-top: root.dark ? #ffffff38 : #ffffffb3;
+    out property <color> strip-bottom: root.dark ? #00000099 : #00000033;
+    out property <brush> strip-edge: @linear-gradient(180deg, root.chroma-red.with-alpha(0.6) 0%, root.accent 40%, root.chroma-blue.with-alpha(0.6) 100%);
+    out property <brush> nav-active: @linear-gradient(90deg, root.accent.with-alpha(0.16) 0%, root.accent.with-alpha(0) 100%);
+    out property <color> field: root.dark ? #00000059 : #00000014;
+    out property <color> field-outline: root.dark ? #ffffff1a : #00000022;
+    out property <color> tile: root.dark ? #0000004d : #0000000f;
+    // Brush.Grid's lines and Brush.DotLeader's dots.
+    out property <color> grid-line: root.dark ? #ffffff09 : #0000000c;
+    out property <color> dot-leader: root.dark ? #2e2e2e : #ddd9d2;
+    // Brush.TrackFill: 6 px of accent, 2 px of dim accent, repeating.
+    out property <color> track-dim: root.accent.with-alpha(0.35);
+
+    // Fonts. Space Grotesk is not shipped: WPF fell back to Segoe UI Variable (Windows 11), then Segoe UI.
+    out property <string> font-body: "Segoe UI";
+    out property <string> font-mono: "Cascadia Mono";
+    out property <string> font-prose: "Segoe UI";
+
+    // Type sizes (Type.*).
+    out property <length> size-display: 30px;
+    out property <length> size-title: 20px;
+    out property <length> size-body: 13px;
+    out property <length> size-value: 12px;
+    out property <length> size-label: 11px;
+    out property <length> size-micro: 10.5px;
+    out property <length> size-data: 26px;
+
+    // Chamfer.*
+    out property <length> chamfer-strip: 10px;
+    out property <length> chamfer-control: 8px;
+    out property <length> chamfer-chip: 6px;
+    out property <length> chamfer-box: 4px;
+
+    // Pad.Page (24,14,24,24) and Pad.Section (12 under each section).
+    out property <length> page-pad-x: 24px;
+    out property <length> page-pad-top: 14px;
+    out property <length> page-pad-bottom: 24px;
+    out property <length> section-gap: 12px;
+
+    // Shadow.Popup.
+    out property <color> popup-shadow: #0000008c;
+}
+
+// How things move (Motion.cs + MotionSpec). The shell keeps `enabled` true only while the window
+// is on screen and focused, no game is up, and the animation setting allows (motion_policy).
+// Every duration below is already zero when it is off, as C# Motion.Duration was.
+export global Motion {
+    in-out property <bool> enabled: true;
+    // The period of the capped clock that drives continuous motion (the dial, the spinner): a
+    // Timer at this rate, never animation-tick() at the display's rate (CPU rendering pays per frame).
+    in property <duration> frame: 33ms;
+    // Monotonic time, from Rust (install_components!). Read it in Timer and event handlers only.
+    callback now() -> duration;
+
+    out property <duration> fast: root.enabled ? 120ms : 0ms;
+    out property <duration> move: root.enabled ? 220ms : 0ms;
+    out property <duration> data: root.enabled ? 400ms : 0ms;
+    out property <duration> ambient: root.enabled ? 1600ms : 0ms;
+    out property <duration> stagger: root.enabled ? 40ms : 0ms;
+}
+
+// The pointer in window coordinates. The shell feeds it from winit (CursorMoved, CursorLeft);
+// glass panels near it light up.
+export global Pointer {
+    in-out property <length> x: -10000px;
+    in-out property <length> y: -10000px;
+    in-out property <bool> inside: false;
+}

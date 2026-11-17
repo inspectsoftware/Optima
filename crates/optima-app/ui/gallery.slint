@@ -1,0 +1,620 @@
+// The component gallery: every component of ui/components in one window, in either theme.
+// Run it with `cargo run -p optima-app --example gallery` (examples/gallery.rs).
+import { Theme, Motion, Pointer } from "components/theme.slint";
+import { Icons, Icon } from "components/icons.slint";
+import { ChamferBorder, GlassPanel, Section, GlassCard, Callout, PopupPanel, TooltipCard } from "components/glass.slint";
+import { PageTitle, PageSubtitle, SectionHeader, BodyText, LabelText, ValueText, MetricText, MicroText, ProseText, SelectableText, Badge, InfoRow, StatusItem, TableRow, Separator, DotLeader } from "components/text.slint";
+import { PrimaryButton, SecondaryButton, DangerButton, GhostButton, ChipButton, IconButton, NavButton } from "components/buttons.slint";
+import { CheckBox, Switch, TextBox, ComboBox, Slider, Segmented, TabStrip, Expander } from "components/inputs.slint";
+import { ScrollView, ListRow, MenuPanel, MenuRow } from "components/lists.slint";
+import { TrackBar, AsciiBar, AsciiSpinner } from "components/feedback.slint";
+import { SettingsCard, SettingRow } from "components/setting-row.slint";
+import { Charts, Sparkline } from "components/charts.slint";
+import { DialGeom, DialMath, BoostDial } from "components/dial.slint";
+import { AmbientPool, AmbientField } from "components/ambient.slint";
+import { RankEmblem, OptimaMark } from "components/emblem.slint";
+
+export { Theme, Motion, Pointer, Icons, Charts, DialGeom, DialMath }
+
+component Swatch inherits VerticalLayout {
+    in property <string> name;
+    in property <brush> color;
+    spacing: 4px;
+    width: 92px;
+    Rectangle {
+        height: 30px;
+        background: root.color;
+        border-width: 1px;
+        border-color: Theme.hairline;
+    }
+    MicroText { text: root.name; }
+}
+
+component Labelled inherits VerticalLayout {
+    in property <string> caption;
+    spacing: 6px;
+    alignment: start;
+    MicroText { text: root.caption; }
+    @children
+}
+
+export component Gallery inherits Window {
+    title: "Optima components";
+    preferred-width: 1360px;
+    preferred-height: 900px;
+    background: Theme.background;
+    default-font-family: Theme.font-body;
+
+    // Rust answers these (examples/gallery.rs).
+    callback theme-changed(bool, string);
+    callback pour(string, int);
+    in property <[float]> spark-values;
+    in property <[AmbientPool]> ambient-pools;
+    in-out property <int> tab: 0;
+    in-out property <string> accent-hex: "#E8B45A";
+    // Click the dial as soon as it is shown (--dial-on); open the combo box (--open-combo).
+    in property <bool> dial-auto;
+    in property <bool> combo-auto;
+
+    property <bool> boost-on;
+    property <bool> boost-engaged: true;
+    property <int> armed: 45;
+    property <bool> check-a: true;
+    property <bool> switch-a: true;
+    property <int> combo: 1;
+    property <float> slider: 35;
+    property <int> seg: 1;
+    property <int> picked-row: 1;
+    property <bool> collapsed;
+    property <int> nav: 2;
+
+    AmbientField {
+        pools: root.ambient-pools;
+    }
+
+    VerticalLayout {
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-top: Theme.page-pad-top;
+        padding-bottom: 12px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 18px;
+            VerticalLayout {
+                alignment: start;
+                PageTitle { text: "Components"; }
+                PageSubtitle { text: "ui/components in one window · Alt+Tab away to see motion stop"; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Labelled {
+                caption: "THEME";
+                Segmented {
+                    label: "Theme";
+                    options: ["Dark", "Light"];
+                    selected: Theme.dark ? 0 : 1;
+                    chose(i) => { root.theme-changed(i == 0, root.accent-hex); }
+                }
+            }
+            Labelled {
+                caption: "ACCENT";
+                HorizontalLayout {
+                    spacing: 6px;
+                    for a in ["#E8B45A", "#5AC8B4", "#9B7BFF", "#FF6B6B", "#F0F0A0"]: Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        background: a == "#E8B45A" ? #e8b45a : a == "#5AC8B4" ? #5ac8b4 : a == "#9B7BFF" ? #9b7bff : a == "#FF6B6B" ? #ff6b6b : #f0f0a0;
+                        border-width: root.accent-hex == a ? 2px : 0px;
+                        border-color: Theme.text;
+                        accessible-role: button;
+                        accessible-label: "Accent " + a;
+                        TouchArea {
+                            mouse-cursor: MouseCursor.pointer;
+                            clicked => {
+                                root.accent-hex = a;
+                                root.theme-changed(Theme.dark, a);
+                            }
+                        }
+                    }
+                }
+            }
+            Labelled {
+                caption: "MOTION";
+                Switch {
+                    label: "Motion";
+                    checked: Motion.enabled;
+                    toggled(on) => { Motion.enabled = on; }
+                }
+            }
+        }
+
+        TabStrip {
+            tabs: ["CONTROLS", "CONTAINERS & TEXT", "VISUALS"];
+            tooltips: ["Buttons and inputs", "Glass, cards, rows and type", "Dial, charts, emblems, backdrop"];
+            current <=> root.tab;
+        }
+
+        // ---------------------------------------------------------------- controls
+        if root.tab == 0: HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                spacing: Theme.section-gap;
+                width: 640px;
+                Section {
+                    header: "BUTTONS";
+                    tag: "primary · secondary · danger · ghost";
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        PrimaryButton { text: "Play"; icon: Icons.play; tooltip: "Primary: the one thing to do"; }
+                        SecondaryButton { text: "Secondary"; tooltip: "Secondary button"; }
+                        SecondaryButton { text: "With icon"; icon: Icons.search; }
+                        DangerButton { text: "Delete"; }
+                        GhostButton { text: "Ghost"; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        PrimaryButton { text: "Disabled"; enabled: false; }
+                        SecondaryButton { text: "Disabled"; enabled: false; }
+                        DangerButton { text: "Disabled"; enabled: false; }
+                        GhostButton { text: "Disabled"; enabled: false; }
+                        PrimaryButton { text: "PLAY"; font-size: Theme.size-title; min-height: 52px; width: 160px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        for c[i] in ["Minimal", "Standard (name + rank)", "Full (adds rating)"]: ChipButton {
+                            text: c;
+                            chosen: i == root.seg;
+                            clicked => { root.seg = i; }
+                        }
+                        Rectangle { width: 20px; }
+                        IconButton { icon: Icons.minimize; label: "Minimize"; tooltip: "Minimize"; }
+                        IconButton { icon: Icons.maximize; icon-size: 13px; label: "Maximize"; tooltip: "Maximize"; }
+                        IconButton { icon: Icons.close; danger: true; label: "Close"; tooltip: "Close"; }
+                    }
+                }
+                Section {
+                    header: "INPUTS";
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 18px;
+                        alignment: start;
+                        CheckBox { text: "Checked"; checked <=> root.check-a; }
+                        CheckBox { text: "Unchecked"; }
+                        CheckBox { text: "Disabled"; checked: true; enabled: false; }
+                        Switch { text: "Switch"; checked <=> root.switch-a; }
+                        Switch { text: "Off"; }
+                        Switch { text: "Disabled"; enabled: false; checked: true; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        TextBox { placeholder: "Player name"; label: "Player name"; }
+                        TextBox { text: "1920 x 1440"; label: "Resolution"; }
+                        TextBox { text: "read-only"; read-only: true; label: "Read only"; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Timer {
+                            interval: 500ms;
+                            running: root.combo-auto;
+                            triggered => {
+                                combo.open();
+                                self.running = false;
+                            }
+                        }
+                        combo := ComboBox {
+                            label: "Profile";
+                            model: ["Competitive", "Balanced", "Battery saver", "Streaming", "Custom"];
+                            current-index <=> root.combo;
+                        }
+                        ComboBox { label: "Empty"; model: []; width: 120px; }
+                        Segmented {
+                            label: "Overlay";
+                            options: ["Off", "Minimal", "Full"];
+                            selected <=> root.seg;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Slider { label: "FPS cap"; minimum: 30; maximum: 240; value <=> root.slider; }
+                        ValueText { text: round(root.slider); width: 40px; vertical-alignment: center; }
+                        Slider { label: "Disabled"; enabled: false; value: 60; }
+                    }
+                    Expander {
+                        header: "Advanced";
+                        expanded: true;
+                        ProseText { text: "The body of an expander, indented under its header."; }
+                    }
+                    Expander { header: "Collapsed"; LabelText { text: "hidden"; } }
+                }
+                Section {
+                    header: "METERS";
+                    tag: "track · ascii · spinner";
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        LabelText { text: "CPU"; width: 40px; }
+                        TrackBar { value: root.slider / 240; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        LabelText { text: "RAM"; width: 40px; }
+                        AsciiBar { value: 63; }
+                        AsciiSpinner { }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: Theme.section-gap;
+                SettingsCard {
+                    header: "GENERAL";
+                    SettingRow {
+                        header: "Start with Windows";
+                        hint: "Open in the tray when you sign in.";
+                        info: "Optima starts hidden in the tray and does nothing until a game is launched.";
+                        Switch { label: "Start with Windows"; checked: true; }
+                    }
+                    SettingRow {
+                        header: "Theme";
+                        hint: "Dark or light.";
+                        Segmented {
+                            label: "Theme";
+                            options: ["Dark", "Light"];
+                            selected: Theme.dark ? 0 : 1;
+                            chose(i) => { root.theme-changed(i == 0, root.accent-hex); }
+                        }
+                    }
+                    SettingRow {
+                        header: "Accent colour";
+                        hint: "Any #RRGGBB.";
+                        TextBox { text <=> root.accent-hex; label: "Accent colour"; width: 260px; accepted(t) => { root.theme-changed(Theme.dark, t); } }
+                    }
+                    SettingRow {
+                        header: "Launch arguments";
+                        hint: "Stacked: the control goes under the label.";
+                        stacked: true;
+                        TextBox { text: "--fullscreen --vsync=off"; label: "Launch arguments"; }
+                    }
+                }
+                Section {
+                    header: "SCROLL VIEW";
+                    tag: "list rows";
+                    ScrollView {
+                        height: 110px;
+                        for r[i] in ["Critical Ops", "Google Play Games", "Shield", "Discord", "OBS", "Steam", "Chrome", "Explorer"]: ListRow {
+                            label: r;
+                            selected: i == root.picked-row;
+                            clicked => { root.picked-row = i; }
+                            BodyText { text: r; }
+                        }
+                    }
+                }
+                Section {
+                    header: "NAVIGATION";
+                    tag: "rail rows";
+                    HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            width: 200px;
+                            for n[i] in ["Home", "Play", "Boost", "Performance", "Settings"]: NavButton {
+                                text: n;
+                                icon: Icons.by-key(n);
+                                active: i == root.nav;
+                                clicked => { root.nav = i; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            for n[i] in ["Home", "Play", "Boost"]: NavButton {
+                                text: n;
+                                icon: Icons.by-key(n);
+                                collapsed: true;
+                                active: i == root.nav;
+                                clicked => { root.nav = i; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- containers and text
+        if root.tab == 1: HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                spacing: Theme.section-gap;
+                width: 560px;
+                Section {
+                    header: "TYPE";
+                    spacing: 4px;
+                    PageTitle { text: "Page title 30"; }
+                    PageSubtitle { text: "Page subtitle · mono 11"; }
+                    SectionHeader { text: "SECTION HEADER 11"; }
+                    BodyText { text: "Body text 13"; }
+                    LabelText { text: "Label 11"; }
+                    ValueText { text: "Value mono 12 · 238 fps"; }
+                    MetricText { text: "238"; }
+                    MicroText { text: "micro mono 10.5"; }
+                    ProseText { text: "Prose wraps: what went wrong, why, and how to put it right. The longer story lives behind a glyph so the page reads as a list of labels."; }
+                    SelectableText { text: "Selectable text: drag over me and press Ctrl+C."; }
+                }
+                Section {
+                    header: "ROWS";
+                    tag: "info · status · table · list";
+                    InfoRow { label: "GPU"; value: "NVIDIA GeForce RTX 4070"; }
+                    InfoRow { label: "Driver"; value: "566.36"; }
+                    Separator { }
+                    StatusItem { label: "Virtual display"; value: "READY"; kind: Theme.ok; }
+                    StatusItem { label: "Power plan"; value: "BALANCED"; kind: Theme.warn; }
+                    StatusItem { label: "Game Mode"; value: "OFF"; kind: Theme.fail; }
+                    StatusItem { label: "Watch"; value: "WAITING"; kind: Theme.info; }
+                    HorizontalLayout {
+                        LabelText { text: "Dot leader"; }
+                        DotLeader { }
+                        ValueText { text: "42"; }
+                    }
+                    TableRow {
+                        LabelText { text: "SESSION"; width: 120px; }
+                        LabelText { text: "FPS"; width: 60px; }
+                        LabelText { text: "1% LOW"; }
+                    }
+                    TableRow {
+                        ValueText { text: "Today 21:04"; width: 120px; }
+                        ValueText { text: "238"; width: 60px; }
+                        ValueText { text: "171"; color: Theme.text-muted; }
+                    }
+                    for r[i] in ["Critical Ops", "Google Play Games", "Shield"]: ListRow {
+                        label: r;
+                        selected: i == root.picked-row;
+                        clicked => { root.picked-row = i; }
+                        BodyText { text: r; }
+                        MicroText { text: i == 0 ? "running" : "idle"; horizontal-alignment: right; vertical-alignment: center; horizontal-stretch: 1; }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: Theme.section-gap;
+                GlassPanel {
+                    spacing: 6px;
+                    SectionHeader { text: "GLASS PANEL"; }
+                    ProseText { text: "Move the pointer over a panel: the rim lights on the side facing it and a soft glow follows. Only the panel near the pointer repaints."; }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    GlassCard {
+                        spacing: 4px;
+                        LabelText { text: "GLASS CARD"; }
+                        MetricText { text: "238"; }
+                    }
+                    Callout {
+                        spacing: 4px;
+                        LabelText { text: "CALLOUT"; }
+                        BodyText { text: "Accent edge"; }
+                    }
+                    Callout {
+                        compact: true;
+                        edge: Theme.fail;
+                        spacing: 4px;
+                        LabelText { text: "TILE"; }
+                        BodyText { text: "Fail edge"; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    ChamferBorder {
+                        chamfer: Theme.chamfer-control;
+                        background: Theme.glass-surface1;
+                        top-line: Theme.glass-border;
+                        bottom-line: Theme.strip-bottom;
+                        leading-edge: Theme.accent;
+                        pad-left: 14px;
+                        pad-top: 10px;
+                        pad-right: 14px;
+                        pad-bottom: 10px;
+                        BodyText { text: "ChamferBorder"; }
+                    }
+                    ChamferBorder {
+                        chamfer: Theme.chamfer-chip;
+                        outline: Theme.field-outline;
+                        pad-left: 14px;
+                        pad-top: 10px;
+                        pad-right: 14px;
+                        pad-bottom: 10px;
+                        BodyText { text: "outlined"; }
+                    }
+                    TooltipCard { text: "A tooltip card: what a hover explains."; }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    MenuPanel {
+                        MenuRow { text: "Copy line"; }
+                        MenuRow { text: "Copy all"; }
+                        MenuRow { text: "Open log folder"; }
+                        MenuRow { text: "Disabled"; enabled: false; }
+                    }
+                    PopupPanel {
+                        width: 200px;
+                        Rectangle { height: 60px; BodyText { text: "Popup panel"; } }
+                    }
+                }
+                Section {
+                    header: "PALETTE";
+                    tag: Theme.dark ? "dark" : "light";
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Swatch { name: "background"; color: Theme.background; }
+                        Swatch { name: "surface"; color: Theme.surface; }
+                        Swatch { name: "raised"; color: Theme.surface-raised; }
+                        Swatch { name: "hairline"; color: Theme.hairline; }
+                        Swatch { name: "strong"; color: Theme.hairline-strong; }
+                        Swatch { name: "deep"; color: Theme.deep; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Swatch { name: "text"; color: Theme.text; }
+                        Swatch { name: "secondary"; color: Theme.text-secondary; }
+                        Swatch { name: "muted"; color: Theme.text-muted; }
+                        Swatch { name: "ok"; color: Theme.ok; }
+                        Swatch { name: "warn"; color: Theme.warn; }
+                        Swatch { name: "fail"; color: Theme.fail; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Swatch { name: "info"; color: Theme.info; }
+                        Swatch { name: "accent"; color: Theme.accent; }
+                        Swatch { name: "hover"; color: Theme.accent-hover; }
+                        Swatch { name: "pressed"; color: Theme.accent-pressed; }
+                        Swatch { name: "on-accent"; color: Theme.on-accent; }
+                        Swatch { name: "strip-edge"; color: Theme.strip-edge; }
+                    }
+                }
+                Section {
+                    header: "ICONS";
+                    tag: "24 px grid";
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for s in [Icons.home, Icons.play, Icons.performance, Icons.sessions, Icons.comp, Icons.boost, Icons.display, Icons.settings, Icons.diagnostics, Icons.logs, Icons.debug, Icons.news, Icons.updates, Icons.legal]: Icon { symbol: s; size: 20px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for s in [Icons.developer, Icons.search, Icons.info, Icons.check, Icons.chevron-down, Icons.chevron-right, Icons.close, Icons.minimize, Icons.maximize, Icons.restore, Icons.rail, Icons.dot, Icons.circle]: Icon { symbol: s; size: 20px; color: Theme.text-secondary; }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- visuals
+        if root.tab == 2: HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: start;
+                spacing: Theme.section-gap;
+                width: 420px;
+                Section {
+                    header: "BOOST DIAL";
+                    tag: root.boost-on ? (root.boost-engaged ? "ENGAGED" : "ARMED") : "OFF";
+                    tag-width: 80px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        alignment: center;
+                        BoostDial {
+                            width: 320px;
+                            height: 320px;
+                            on: root.boost-on;
+                            engaged: root.boost-engaged;
+                            armed-mask: root.armed;
+                            toggle-requested => { root.boost-on = !root.boost-on; }
+                            init => {
+                                if (root.dial-auto) {
+                                    self.click();
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        for g[k] in ["guard", "memory", "timer", "bg", "cores", "gpu"]: ChipButton {
+                            text: g;
+                            chosen: Math.mod(floor(root.armed / Math.pow(2, k)), 2) == 1;
+                            clicked => { root.armed = self.chosen ? root.armed - Math.pow(2, k) : root.armed + Math.pow(2, k); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Switch { text: "Game on screen (engaged)"; checked <=> root.boost-engaged; }
+                        SecondaryButton { text: "Set from settings"; tooltip: "Flips Boost without a click: the dial jumps"; clicked => { root.boost-on = !root.boost-on; } }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: Theme.section-gap;
+                Section {
+                    header: "SPARKLINES";
+                    tag: "live, one sample a second";
+                    spacing: 10px;
+                    Sparkline { values: root.spark-values; height: 64px; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Sparkline { values: root.spark-values; has-minimum: true; minimum: 0; height: 44px; }
+                        Sparkline { values: root.spark-values; stroke: Theme.info; height: 44px; }
+                    }
+                }
+                Section {
+                    header: "RANK EMBLEMS";
+                    tag: "tiers 0-9, -1 with divisions";
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for t in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]: RankEmblem { tier: t; size: 44px; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for d in [0, 1, 2, 3, 4]: RankEmblem { tier: -1; division: d; size: 44px; tier-color: #c9a04a; }
+                        RankEmblem { tier: -1; division: 2; size: 44px; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Section {
+                        header: "OPTIMA MARK";
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 16px;
+                            OptimaMark { size: 140px; }
+                            OptimaMark {
+                                size: 140px;
+                                blade-offset: [120, 60, 0, 30];
+                                blade-opacity: [0.4, 0.8, 1, 1];
+                                blade-flash: [0, 0, 0.9, 0];
+                                square-scale: 0.7;
+                                square-rotation: 20;
+                                rotation: -8;
+                            }
+                        }
+                    }
+                    Section {
+                        header: "BACKDROP";
+                        tag: "pours on a 30 Hz clock";
+                        spacing: 6px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            for p in ["Home", "Play", "Boost", "Settings"]: ChipButton {
+                                text: p;
+                                clicked => { root.pour(p + "ViewModel", -1); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            for s[i] in ["Rest", "Session", "Attention"]: ChipButton {
+                                text: s;
+                                clicked => { root.pour("", i); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+}
