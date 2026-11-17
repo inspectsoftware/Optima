@@ -1,12 +1,14 @@
-//! config.json with in-memory caching (SettingsService.cs). The C# `SettingsChanged` event is the
-//! `changed` flag `update` returns: the app publishes it.
+//! config.json and detection.json with in-memory caching (SettingsService.cs). The C#
+//! `SettingsChanged` event is the `changed` flag `update` returns: the app publishes it.
 
 use std::io;
 use std::sync::Mutex;
 
+use tracing::info;
+
 use super::{AppPaths, JsonStore};
 use crate::linking::normalize_base_url;
-use crate::models::{AppSettings, DEFAULT_BOT_URL};
+use crate::models::{AppSettings, DEFAULT_BOT_URL, DetectionRules};
 
 /// The address every configuration from before the community bot carries: a default, never a choice.
 const LEGACY_LOCAL_BOT_ADDRESS: &str = "http://127.0.0.1:5099";
@@ -15,6 +17,7 @@ pub struct SettingsService<'a> {
     paths: &'a AppPaths,
     store: &'a JsonStore,
     state: Mutex<State>,
+    rules: Mutex<Option<DetectionRules>>,
 }
 
 #[derive(Default)]
@@ -41,7 +44,7 @@ fn migrate(settings: AppSettings) -> AppSettings {
 
 impl<'a> SettingsService<'a> {
     pub fn new(paths: &'a AppPaths, store: &'a JsonStore) -> Self {
-        Self { paths, store, state: Mutex::default() }
+        Self { paths, store, state: Mutex::default(), rules: Mutex::default() }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
@@ -96,6 +99,26 @@ impl<'a> SettingsService<'a> {
         state.settings = Some(updated.clone());
         Ok((updated, true))
     }
+
+    /// detection.json over the built-in rules (a field it leaves out keeps the built-in value), or
+    /// the built-in rules without the file. Read once.
+    pub fn detection_rules(&self) -> io::Result<DetectionRules> {
+        let mut rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(r) = &*rules {
+            return Ok(r.clone());
+        }
+        let overridden: Option<DetectionRules> = self.store.load(&self.paths.detection_file)?;
+        if overridden.is_some() {
+            info!("Using detection rule overrides from {}", self.paths.detection_file.display());
+        }
+        Ok(rules.insert(overridden.unwrap_or_default()).clone())
+    }
+
+    pub fn save_detection_rules(&self, rules: DetectionRules) -> io::Result<()> {
+        let mut cached = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+        *cached = Some(rules.clone());
+        self.store.save(&self.paths.detection_file, &rules)
+    }
 }
 
 #[cfg(test)]
@@ -127,6 +150,55 @@ mod tests {
 
     fn with_bot(url: &str) -> AppSettings {
         AppSettings { discord_bot_url: url.into(), ..Default::default() }
+    }
+
+    /// A partial override, in the shape 0.8.8 reads: what it leaves out keeps the built-in rule.
+    fn assert_partial_override_loads(detection_json: &[u8]) {
+        let f = Fixture::new();
+        fs::write(&f.paths.detection_file, detection_json).unwrap();
+
+        let rules = f.service().detection_rules().unwrap();
+
+        assert_eq!(rules.emulator_process_patterns, ["^notepad$"]);
+        assert_eq!(rules.game_window_title_pattern, "Notepad");
+        let built_in = DetectionRules::default();
+        assert_eq!(DetectionRules { emulator_process_patterns: built_in.emulator_process_patterns.clone(), game_window_title_pattern: built_in.game_window_title_pattern.clone(), ..rules }, built_in);
+    }
+
+    #[test]
+    fn a_partial_detection_override_keeps_the_built_in_rules_for_the_rest() {
+        assert_partial_override_loads(b"{\n  \"emulatorProcessPatterns\": [\"^notepad$\"],\n  \"gameWindowTitlePattern\": \"Notepad\"\n}");
+    }
+
+    #[test]
+    fn the_0_8_8_baseline_detection_file_loads() {
+        let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/../../artifacts/baseline-088/data/detection.json");
+        match fs::read(sample) {
+            Ok(bytes) => assert_partial_override_loads(&bytes),
+            Err(_) => eprintln!("skipped: {sample} is not here"),
+        }
+    }
+
+    #[test]
+    fn detection_rules_without_a_file_are_the_built_in_ones_and_are_read_once() {
+        let f = Fixture::new();
+        let service = f.service();
+        assert_eq!(service.detection_rules().unwrap(), DetectionRules::default());
+
+        fs::write(&f.paths.detection_file, "{\"protocolScheme\": \"other\"}").unwrap();
+        assert_eq!(service.detection_rules().unwrap(), DetectionRules::default());
+        assert_eq!(f.service().detection_rules().unwrap().protocol_scheme, "other");
+    }
+
+    #[test]
+    fn saved_detection_rules_are_used_and_written_whole() {
+        let f = Fixture::new();
+        let rules = DetectionRules { manual_install_path: Some(r"D:\Games\Play Games".into()), ..Default::default() };
+        f.service().save_detection_rules(rules.clone()).unwrap();
+
+        assert_eq!(f.service().detection_rules().unwrap(), rules);
+        let written = fs::read_to_string(&f.paths.detection_file).unwrap();
+        assert!(written.contains("\"customLaunchCommand\": null"));
     }
 
     #[test]

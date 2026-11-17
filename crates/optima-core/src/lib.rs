@@ -16,6 +16,8 @@ pub mod monitoring;
 pub mod net;
 pub mod network;
 pub mod news;
+pub mod protection;
+pub mod recovery;
 pub mod statistics;
 pub mod stats;
 pub mod text;
