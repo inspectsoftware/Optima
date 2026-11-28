@@ -1,28 +1,94 @@
-// Placeholder for Views/LegalView.xaml: the page's agent replaces this file, keeping the names
-// `LegalState` and `LegalPage` (the contract is at the top of src/pages/mod.rs).
+// Views/LegalView.xaml: who makes Optima, how it stays outside the game, everything it talks to,
+// and the shipped LICENSE and THIRD-PARTY-NOTICES.md files.
+// src/pages/legal.rs fills LegalState.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, MicroText } from "../components/text.slint";
 import { Section } from "../components/glass.slint";
 import { ScrollView } from "../components/lists.slint";
+import { TextWell } from "debug/parts.slint";
 
 export global LegalState {
-    // On screen: the page is open and the window is showing (src/pages/legal.rs sets it).
     in property <bool> on-screen;
+    in property <string> license-text;
+    in property <string> third-party-text;
 }
 
 export component LegalPage inherits ScrollView {
-    VerticalLayout {
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Legal"; }
-        PageSubtitle { text: "What Optima is, how it stays outside the game, and the licenses it ships with"; }
-        Section {
-            header: "LEGAL";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 860px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+
+            VerticalLayout {
+                PageTitle { text: "Legal"; }
+                PageSubtitle { text: "What Optima is, how it stays outside the game, and the licenses it ships with"; }
+            }
+
+            Section {
+                header: "WHAT OPTIMA IS";
+                ProseText {
+                    max-width: 780px;
+                    text: "Optima is a Windows launcher and performance companion for Critical Ops running through Google Play Games on PC. Made by Inspect Software; all rights reserved. Optima is an independent project: it is not affiliated with, endorsed by, or sponsored by Critical Force Oy or Google LLC. Critical Ops and Google Play Games are trademarks of their respective owners.";
+                }
+            }
+
+            Section {
+                header: "HOW OPTIMA STAYS OUTSIDE THE GAME";
+                VerticalLayout {
+                    spacing: 4px;
+                    ProseText {
+                        max-width: 780px;
+                        text: "Optima never interferes with the game or with Google Play Games: it does not inject code, does not read or write another process's memory, does not modify game files, does not touch game networking or accounts, and does not automate gameplay. Everything it knows, it knows by observing from the outside:";
+                    }
+                    Rectangle { height: 4px; }
+                    LabelText { text: "· the Windows process list and window titles, to notice when the game runs"; }
+                    LabelText { text: "· Windows performance events (ETW), the same public counters other monitoring tools use, for FPS"; }
+                    LabelText { text: "· Google Play Games' own log files on this PC, read-only, for crash correlation"; }
+                    LabelText { text: "· Critical Force's public profile API, only when you enter your player name yourself"; }
+                    Rectangle { height: 6px; }
+                    ProseText {
+                        max-width: 780px;
+                        text: "What Optima changes, it changes on YOUR system, openly, and puts back: display configuration, power plans, process scheduling (the game's and, if you ask for it on BOOST, that of the background programs you list), and the Windows tweaks you toggle yourself (originals are captured before the first change). One change cannot be put back because there is nothing to restore: with the BOOST memory cleaner on, Windows' standby file cache is emptied when memory runs short, and Windows refills it by itself. One honest limit: no third-party tool can make promises about another company's decisions, so Optima does not promise anything about account standing. Its design goal is simpler: give the game no reason to notice Optima exists.";
+                    }
+                }
+            }
+
+            Section {
+                header: "EVERYTHING OPTIMA TALKS TO";
+                VerticalLayout {
+                    spacing: 4px;
+                    LabelText { text: "· ping to the game's own connection (network quality readout during sessions)"; }
+                    LabelText { text: "· default.prod.copsapi.criticalforce.fi (public profile stats, only with your player name set)"; }
+                    LabelText { text: "· criticalopsgame.com (the official updates page, for the news feed)"; }
+                    LabelText { text: "· your local Discord client over a named pipe (game activity)"; }
+                    LabelText { text: "· discord.com (which artwork the presence application has uploaded, only while presence is on)"; }
+                    LabelText { text: "· OptimaBot, Optima's community Discord bot (account linking, only when you link or check a link)"; }
+                    LabelText { text: "· api.github.com (whether a newer Optima is out: once at every start unless Settings turns it off) and github.com (the setup, only when you press Update)"; }
+                    Rectangle { height: 4px; }
+                    MicroText {
+                        max-width: 760px;
+                        text: "That list is exhaustive. Data Optima stores lives under %LOCALAPPDATA%\\Optima; exported logs and crash archives pass a redaction step that removes user names and machine names first.";
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            Section {
+                header: "LICENSE";
+                TextWell { text: LegalState.license-text; max: 260px; }
+            }
+
+            Section {
+                header: "THIRD-PARTY NOTICES";
+                TextWell { text: LegalState.third-party-text; max: 260px; }
+            }
         }
     }
 }

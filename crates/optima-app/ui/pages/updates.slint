@@ -1,27 +1,101 @@
-// Placeholder for Views/UpdateLogView.xaml: the page's agent replaces this file, keeping the names
-// `UpdatesState` and `UpdatesPage` (the contract is at the top of src/pages/mod.rs).
+// Views/UpdateLogView.xaml: the running build's identity, the update check/install box (shared
+// with HOME via UpdateState), and the shipped CHANGELOG.md entries.
+// src/pages/updates.rs fills UpdatesState.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, MicroText } from "../components/text.slint";
 import { Section } from "../components/glass.slint";
+import { PrimaryButton, SecondaryButton } from "../components/buttons.slint";
 import { ScrollView } from "../components/lists.slint";
+import { UpdateState } from "../shell/state.slint";
+
+export struct UpdateLogEntry {
+    title: string,
+    date: string,
+    changes: [string],
+}
 
 export global UpdatesState {
-    // On screen: the page is open and the window is showing (src/pages/updates.rs sets it).
     in property <bool> on-screen;
+    in property <string> build-info;
+    in property <string> status;
+    in property <[UpdateLogEntry]> entries;
 }
 
 export component UpdatesPage inherits ScrollView {
-    VerticalLayout {
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Updates"; }
-        Section {
-            header: "UPDATES";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 920px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+
+            VerticalLayout {
+                PageTitle { text: "Updates"; }
+                PageSubtitle { text: UpdatesState.build-info; }
+            }
+
+            Section {
+                header: "NEW VERSIONS";
+                VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        SecondaryButton {
+                            text: "check now";
+                            enabled: !UpdateState.busy;
+                            clicked => { UpdateState.check-now(); }
+                        }
+                        if UpdateState.available: PrimaryButton {
+                            text: "Update";
+                            enabled: !UpdateState.busy;
+                            clicked => { UpdateState.install(); }
+                        }
+                        if UpdateState.status != "": LabelText {
+                            text: UpdateState.status;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if UpdateState.busy && UpdateState.banner-text != "": ProseText {
+                        text: UpdateState.banner-text;
+                    }
+                    if UpdateState.problem != "": ProseText {
+                        text: UpdateState.problem;
+                        color: Theme.warn;
+                    }
+                    MicroText {
+                        text: "Optima asks GitHub at every start, and every 6 hours while it runs, whether a newer version is out, and installs it by itself when Critical Ops is not running (Settings turns that off). The setup is checked against Optima's own signature before it runs, and Windows asks once for administrator approval.";
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            Section {
+                header: "OPTIMA UPDATE LOG";
+                VerticalLayout {
+                    spacing: Theme.section-gap;
+                    if UpdatesState.status != "": LabelText {
+                        text: UpdatesState.status;
+                    }
+                    for entry in UpdatesState.entries: Section {
+                        header: entry.title;
+                        tag: entry.date;
+                        VerticalLayout {
+                            spacing: 6px;
+                            for change in entry.changes: HorizontalLayout {
+                                spacing: 0px;
+                                MicroText { width: 18px; text: ">"; vertical-alignment: top; }
+                                ProseText { horizontal-stretch: 1; text: change; }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,28 +1,156 @@
-// Placeholder for Views/DeveloperView.xaml: the page's agent replaces this file, keeping the names
-// `DeveloperState` and `DeveloperPage` (the contract is at the top of src/pages/mod.rs).
+// Views/DeveloperView.xaml (without Glass Lab): raw detection data, resolved paths, driver
+// provider & helper status, 10s ETW present probe, and active detection rules JSON.
+// src/pages/developer.rs owns DeveloperState.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, ValueText, MicroText, InfoRow, TableRow, DotLeader } from "../components/text.slint";
+import { Section, GlassPanel } from "../components/glass.slint";
+import { GhostButton } from "../components/buttons.slint";
 import { ScrollView } from "../components/lists.slint";
+import { SectionHead } from "page-parts.slint";
+import { TextWell } from "debug/parts.slint";
+
+export struct DevProcessRow {
+    pid: string,
+    name: string,
+    kind: string,
+    title: string,
+}
+
+export struct DevInfoRow {
+    label: string,
+    value: string,
+}
 
 export global DeveloperState {
-    // On screen: the page is open and the window is showing (src/pages/developer.rs sets it).
     in property <bool> on-screen;
+    in property <[DevProcessRow]> tracked-processes;
+    in property <[DevInfoRow]> resolved-paths;
+    in property <[DevInfoRow]> provider-info;
+    in property <string> helper-status: "Not started";
+    in property <string> etw-probe-status: "not run · needs the elevated helper";
+    in property <bool> etw-probing;
+    in property <[DevInfoRow]> etw-probe-results;
+    in property <string> detection-rules-json;
+
+    callback refresh();
+    callback ping-helper();
+    callback run-etw-probe();
 }
 
 export component DeveloperPage inherits ScrollView {
-    VerticalLayout {
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Developer"; }
-        PageSubtitle { text: "Raw detection data · first place to look after a Google Play Games update"; }
-        Section {
-            header: "DEVELOPER";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 980px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+
+            VerticalLayout {
+                PageTitle { text: "Developer"; }
+                PageSubtitle { text: "Raw detection data · first place to look after a Google Play Games update"; }
+            }
+
+            GlassPanel {
+                pad-left: 18px;
+                SectionHead {
+                    header: "TRACKED PROCESSES";
+                    GhostButton {
+                        text: "ping helper";
+                        clicked => { DeveloperState.ping-helper(); }
+                    }
+                    GhostButton {
+                        text: "refresh";
+                        clicked => { DeveloperState.refresh(); }
+                    }
+                }
+                Rectangle { height: 10px; }
+                VerticalLayout {
+                    spacing: 0px;
+                    for row in DeveloperState.tracked-processes: TableRow {
+                        spacing: 8px;
+                        ValueText { width: 76px; text: row.pid; color: Theme.text-muted; vertical-alignment: center; }
+                        ValueText { width: 210px; text: row.name; vertical-alignment: center; }
+                        ValueText { width: 110px; text: row.kind; color: Theme.info; vertical-alignment: center; }
+                        ValueText { horizontal-stretch: 1; text: row.title; color: Theme.text-muted; vertical-alignment: center; }
+                    }
+                    if DeveloperState.tracked-processes.length == 0: LabelText {
+                        text: "no tracked processes running";
+                    }
+                }
+            }
+
+            Section {
+                header: "RESOLVED PATHS";
+                VerticalLayout {
+                    spacing: 0px;
+                    for row in DeveloperState.resolved-paths: InfoRow {
+                        label: row.label;
+                        value: row.value;
+                    }
+                }
+            }
+
+            Section {
+                header: "DRIVER PROVIDER";
+                VerticalLayout {
+                    spacing: 4px;
+                    for row in DeveloperState.provider-info: InfoRow {
+                        label: row.label;
+                        value: row.value;
+                    }
+                    HorizontalLayout {
+                        padding-top: 6px;
+                        LabelText { text: "Elevated helper"; vertical-alignment: center; }
+                        DotLeader { }
+                        ValueText { text: "[ " + DeveloperState.helper-status + " ]"; vertical-alignment: center; }
+                    }
+                }
+            }
+
+            GlassPanel {
+                pad-left: 18px;
+                SectionHead {
+                    header: "ETW PRESENT PROBE";
+                    GhostButton {
+                        text: "run probe (10s)";
+                        enabled: !DeveloperState.etw-probing;
+                        clicked => { DeveloperState.run-etw-probe(); }
+                    }
+                }
+                Rectangle { height: 10px; }
+                VerticalLayout {
+                    spacing: 6px;
+                    ProseText {
+                        max-width: 720px;
+                        text: "Counts DXGI present events per process with no filter. If FPS capture stays silent during a session, run this while the game is up: the process with the highest count is the real presenter.";
+                    }
+                    MicroText { text: DeveloperState.etw-probe-status; }
+                    for row in DeveloperState.etw-probe-results: InfoRow {
+                        label: row.label;
+                        value: row.value;
+                    }
+                }
+            }
+
+            Section {
+                header: "ACTIVE DETECTION RULES";
+                VerticalLayout {
+                    spacing: 8px;
+                    ProseText {
+                        max-width: 720px;
+                        text: "Override these by editing detection.json in the application data folder. Process names and paths are matched from configuration, never hardcoded.";
+                    }
+                    TextWell {
+                        text: DeveloperState.detection-rules-json;
+                        max: 300px;
+                    }
+                }
+            }
         }
     }
 }
