@@ -26,7 +26,6 @@ use crate::shell::Shell;
 use crate::toasts::repair_about;
 use crate::{
     DebugCheckRow, DebugCrashRow, DebugGuideRow, DebugHistoryRow, DebugIgnoredRow, DebugIssue, DebugRepair, DebugState, MainWindow, PlayState,
-    SetupWizardDialog,
 };
 
 const HISTORY_ROWS: usize = 15;
@@ -311,7 +310,7 @@ pub fn install(ui: &MainWindow, shell: &Rc<Shell>) {
     });
     g.on_support_archive(create_support_archive);
     g.on_rerun_setup(|| {
-        dialogs::show_with("setup-wizard", |ui| ui.global::<SetupWizardDialog>().invoke_opened(), |_| {});
+        dialogs::show("setup-wizard", |_| {});
     });
 
     // Crashes tab callbacks

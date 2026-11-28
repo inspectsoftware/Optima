@@ -796,6 +796,7 @@ fn exit(instance: win::SingleInstance, marker: &CrashMarker) {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             // Each puts back what it holds on Windows.
+            services.watch.stop();
             services.priority_guard.dispose();
             services.timer_service.dispose();
             services.demotion.dispose();
@@ -803,6 +804,22 @@ fn exit(instance: win::SingleInstance, marker: &CrashMarker) {
             services.wifi.dispose();
             services.session_tweaks.dispose();
             services.hardware.stop();
+            // `std::process::exit` skips Drop on AppContext, so tell Optima.Watchdog.exe to stop
+            // explicitly and wait for it to close the pipe before releasing SingleInstance (an
+            // in-app update deletes the install folder as soon as the mutex disappears).
+            if services.elevation.is_connected() {
+                let cancel = optima_core::error::Cancel::new();
+                let timer_cancel = cancel.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(2));
+                    timer_cancel.cancel();
+                });
+                let _ = services.elevation.send(optima_core::ipc::IpcRequest::new(optima_core::ipc::IpcCommand::Shutdown), &cancel);
+                let deadline = std::time::Instant::now() + Duration::from_millis(1500);
+                while services.elevation.is_connected() && std::time::Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(25));
+                }
+            }
             let _ = tx.send(());
         });
         if rx.recv_timeout(Duration::from_secs(5)).is_err() {
