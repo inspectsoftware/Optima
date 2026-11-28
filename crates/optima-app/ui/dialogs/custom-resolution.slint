@@ -1,30 +1,218 @@
-// Placeholder for Views/CustomResolutionWindow as an overlay: its agent replaces this file. Keep the names
-// `CustomResolutionDialog` (state) and `CustomResolutionDialogView` (the view): ui/shell/dialog-layer.slint shows the view
-// for the key "custom-resolution", and src/dialogs.rs opens it with `dialogs::show("custom-resolution", ...)`.
-// Answers: -1 (closed).
+// Views/CustomResolutionWindow as an overlay: sets a real monitor's temporary resolution without
+// using the virtual display, with a 15-second keep/revert confirmation banner.
+// src/pages/display.rs owns CustomResolutionDialog and reverts any unkept change on close.
 import { Theme } from "../components/theme.slint";
-import { GhostButton } from "../components/buttons.slint";
-import { ProseText } from "../components/text.slint";
-import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
+import { GhostButton, SecondaryButton, PrimaryButton, ChipButton } from "../components/buttons.slint";
+import { ComboBox, TextBox } from "../components/inputs.slint";
+import { Callout } from "../components/glass.slint";
+import { LabelText, MicroText, ProseText } from "../components/text.slint";
+import { DialogFrame } from "../shell/dialog-frame.slint";
 
 export global CustomResolutionDialog {
-    in-out property <string> note;
+    in property <[string]> monitors;
+    in-out property <int> monitor-index: -1;
+    in-out property <string> width-text;
+    in-out property <string> height-text;
+    in property <[string]> rates;
+    in-out property <int> rate-index: -1;
+    in property <string> listed-text;
+    in property <bool> form-enabled: true;
+    in property <bool> apply-enabled;
+    in property <bool> restore-enabled;
+    in property <string> restore-label: "Restore";
+    in property <bool> keep-visible;
+    in property <string> keep-text;
+    in property <string> message;
+
+    callback monitor-chosen(int);
+    callback size-edited();
+    callback preset(string, string);
+    callback rate-chosen(int);
+    callback apply();
+    callback restore();
+    callback keep();
+    callback go-back();
+    callback request-close();
 }
 
 export component CustomResolutionDialogView inherits DialogFrame {
-    Text {
-        text: "Custom resolution";
-        font-family: Theme.font-body;
-        font-size: Theme.size-title;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-    Rectangle { height: 10px; }
-    ProseText { text: "coming in the port"; }
-    HorizontalLayout {
-        padding-top: 18px;
-        alignment: end;
-        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+    kicker: "OPTIMA · CUSTOM RESOLUTION";
+    tone: 0;
+    card-width: 620px;
+    cancel-answer: -1;
+    default-answer: -1;
+
+    VerticalLayout {
+        spacing: 0px;
+        Text {
+            text: "Custom resolution";
+            font-family: Theme.font-body;
+            font-size: Theme.size-title;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Rectangle { height: 6px; }
+        MicroText {
+            text: "Changes the resolution of your own monitor. The virtual display is not used. Nothing is saved to Windows: the change lasts until you restore it here or restart the PC.";
+            wrap: word-wrap;
+        }
+
+        VerticalLayout {
+            padding-top: 14px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 0px;
+                LabelText { width: 90px; text: "monitor"; vertical-alignment: center; }
+                ComboBox {
+                    horizontal-stretch: 1;
+                    label: "monitor";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    model: CustomResolutionDialog.monitors;
+                    current-index <=> CustomResolutionDialog.monitor-index;
+                    selected(i) => { CustomResolutionDialog.monitor-chosen(i); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 0px;
+                alignment: start;
+                LabelText { width: 90px; text: "resolution"; vertical-alignment: center; }
+                TextBox {
+                    width: 80px;
+                    horizontal-stretch: 0;
+                    label: "width";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    text <=> CustomResolutionDialog.width-text;
+                    edited => { CustomResolutionDialog.size-edited(); }
+                    accepted => { CustomResolutionDialog.apply(); }
+                }
+                LabelText {
+                    text: "x";
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                    width: 24px;
+                }
+                TextBox {
+                    width: 80px;
+                    horizontal-stretch: 0;
+                    label: "height";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    text <=> CustomResolutionDialog.height-text;
+                    edited => { CustomResolutionDialog.size-edited(); }
+                    accepted => { CustomResolutionDialog.apply(); }
+                }
+                Rectangle { width: 16px; }
+                ComboBox {
+                    width: 90px;
+                    label: "refresh rate";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    model: CustomResolutionDialog.rates;
+                    current-index <=> CustomResolutionDialog.rate-index;
+                    selected(i) => { CustomResolutionDialog.rate-chosen(i); }
+                }
+                Rectangle { width: 8px; }
+                LabelText { text: "Hz"; vertical-alignment: center; }
+            }
+
+            HorizontalLayout {
+                padding-left: 90px;
+                spacing: 8px;
+                alignment: start;
+                ChipButton {
+                    text: "1920 x 1440";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    clicked => { CustomResolutionDialog.preset("1920", "1440"); }
+                }
+                ChipButton {
+                    text: "1440 x 1080";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    clicked => { CustomResolutionDialog.preset("1440", "1080"); }
+                }
+                ChipButton {
+                    text: "1280 x 960";
+                    enabled: CustomResolutionDialog.form-enabled;
+                    clicked => { CustomResolutionDialog.preset("1280", "960"); }
+                }
+            }
+
+            VerticalLayout {
+                padding-left: 90px;
+                spacing: 6px;
+                if CustomResolutionDialog.listed-text != "": MicroText {
+                    text: CustomResolutionDialog.listed-text;
+                    color: Theme.accent;
+                    wrap: word-wrap;
+                }
+                MicroText {
+                    text: "Whether the picture stretches or gets black bars is your graphics card's scaling setting.";
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if CustomResolutionDialog.keep-visible: VerticalLayout {
+            padding-top: 14px;
+            Callout {
+                edge: Theme.warn;
+                HorizontalLayout {
+                    spacing: 12px;
+                    ProseText {
+                        horizontal-stretch: 1;
+                        text: CustomResolutionDialog.keep-text;
+                        vertical-alignment: center;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: end;
+                        VerticalLayout {
+                            alignment: center;
+                            GhostButton {
+                                text: "Go back";
+                                clicked => { CustomResolutionDialog.go-back(); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            PrimaryButton {
+                                min-width: 80px;
+                                text: "Keep";
+                                clicked => { CustomResolutionDialog.keep(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if CustomResolutionDialog.message != "": VerticalLayout {
+            padding-top: 14px;
+            Callout {
+                ProseText { text: CustomResolutionDialog.message; }
+            }
+        }
+
+        HorizontalLayout {
+            padding-top: 16px;
+            spacing: 8px;
+            SecondaryButton {
+                text: CustomResolutionDialog.restore-label;
+                enabled: CustomResolutionDialog.restore-enabled;
+                clicked => { CustomResolutionDialog.restore(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            GhostButton {
+                min-width: 90px;
+                text: "Close";
+                clicked => { CustomResolutionDialog.request-close(); }
+            }
+            PrimaryButton {
+                min-width: 120px;
+                text: "Apply";
+                enabled: CustomResolutionDialog.apply-enabled;
+                clicked => { CustomResolutionDialog.apply(); }
+            }
+        }
     }
 }
