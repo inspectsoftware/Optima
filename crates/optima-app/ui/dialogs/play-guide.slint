@@ -1,30 +1,309 @@
-// Placeholder for Views/PlayGuideWindow as an overlay: its agent replaces this file. Keep the names
-// `PlayGuideDialog` (state) and `PlayGuideDialogView` (the view): ui/shell/dialog-layer.slint shows the view
-// for the key "play-guide", and src/dialogs.rs opens it with `dialogs::show("play-guide", ...)`.
-// Answers: -1 (closed).
+// Views/PlayGuideWindow as an overlay: five-step walkthrough to get Critical Ops running on PC,
+// with a live readiness scan and in-app hypervisor enablement via FirstRunFix.
+// src/pages/play.rs drives PlayGuideDialog. Opened with `dialogs::show("play-guide", ...)`.
 import { Theme } from "../components/theme.slint";
-import { GhostButton } from "../components/buttons.slint";
-import { ProseText } from "../components/text.slint";
+import { Clickable, PrimaryButton, SecondaryButton, GhostButton } from "../components/buttons.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, MicroText, Badge } from "../components/text.slint";
+import { Callout, GlassPanel } from "../components/glass.slint";
+import { TrackBar, AsciiSpinner } from "../components/feedback.slint";
+import { Icon, Icons } from "../components/icons.slint";
 import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
 
+// state: 0 pending, 1 running, 2 pass, 3 warn, 4 fail.
+export struct PlayGuideStepRow {
+    number: string,
+    title: string,
+    subtitle: string,
+    body: string,
+    action-label: string,
+    has-action: bool,
+    state: int,
+    state-text: string,
+    detail: string,
+    progress-text: string,
+}
+
 export global PlayGuideDialog {
-    in-out property <string> note;
+    in property <[PlayGuideStepRow]> steps;
+    in-out property <int> current-index: 0;
+    in property <bool> scanning;
+    in property <bool> fixing;
+    in property <float> fix-progress;
+    in property <string> scan-status: "Run the scan to see what this PC is missing.";
+    in property <string> action-status;
+    in property <bool> restart-needed;
+    in property <float> guide-progress;
+    in property <string> guide-progress-text: "0 of 5 steps verified";
+    in property <string> overall-state-text: "NOT SCANNED";
+
+    callback opened();
+    callback scan();
+    callback select-step(int);
+    callback run-step-action();
+    callback restart-now();
+    callback go-back();
+    callback go-forward();
+    callback finish();
+}
+
+component StepCard inherits Clickable {
+    in property <PlayGuideStepRow> step;
+    in property <bool> current;
+
+    function state-color(s: int) -> color {
+        if (s == 2) { return Theme.ok; }
+        if (s == 3) { return Theme.warn; }
+        if (s == 4) { return Theme.fail; }
+        Theme.hairline-strong
+    }
+
+    function title-color() -> color {
+        if (root.step.state == 2) { return Theme.ok; }
+        if (root.step.state == 4) { return Theme.fail; }
+        if (root.current) { return Theme.text; }
+        Theme.text-muted
+    }
+
+    label: root.step.number + " " + root.step.title;
+    min-height: lay.min-height + 16px;
+    preferred-height: lay.preferred-height + 16px;
+
+    Rectangle {
+        background: root.current ? Theme.surface : (root.hovered ? Theme.glass-surface1 : transparent);
+        border-width: 1px;
+        border-color: root.current ? Theme.accent : Theme.hairline;
+        border-radius: 3px;
+    }
+
+    lay := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 8px;
+        Text {
+            text: root.step.number;
+            font-family: Theme.font-mono;
+            font-size: Theme.size-label;
+            color: Theme.text-muted;
+            vertical-alignment: top;
+        }
+        Text {
+            text: root.step.title;
+            font-family: Theme.font-body;
+            font-size: Theme.size-label;
+            color: root.title-color();
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon {
+                size: 14px;
+                thickness: 2;
+                symbol: root.step.state == 2 ? Icons.check : root.step.state == 3 ? Icons.dot : root.step.state == 4 ? Icons.close : Icons.circle;
+                color: root.state-color(root.step.state);
+            }
+        }
+    }
 }
 
 export component PlayGuideDialogView inherits DialogFrame {
-    Text {
-        text: "Play guide";
-        font-family: Theme.font-body;
-        font-size: Theme.size-title;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
+    kicker: "SETUP GUIDE";
+    card-width: 860px;
+    init => { PlayGuideDialog.opened(); }
+
+    property <PlayGuideStepRow> cur: PlayGuideDialog.current-index >= 0 && PlayGuideDialog.current-index < PlayGuideDialog.steps.length
+        ? PlayGuideDialog.steps[PlayGuideDialog.current-index]
+        : { number: "01", title: "", subtitle: "", body: "", action-label: "", has-action: false, state: 0, state-text: "—", detail: "", progress-text: "STEP 1 / 5" };
+    property <bool> is-last: PlayGuideDialog.steps.length > 0 && PlayGuideDialog.current-index >= PlayGuideDialog.steps.length - 1;
+
+    function badge-color(s: int) -> color {
+        if (s == 2) { return Theme.ok; }
+        if (s == 3) { return Theme.warn; }
+        if (s == 4) { return Theme.fail; }
+        Theme.text-muted
     }
-    Rectangle { height: 10px; }
-    ProseText { text: "coming in the port"; }
-    HorizontalLayout {
-        padding-top: 18px;
-        alignment: end;
-        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+
+    VerticalLayout {
+        spacing: 12px;
+
+        // Header
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                PageTitle { text: "Play Critical Ops on PC"; }
+                PageSubtitle { text: PlayGuideDialog.scan-status; }
+                HorizontalLayout {
+                    padding-top: 4px;
+                    alignment: start;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        width: 240px;
+                        TrackBar { value: PlayGuideDialog.guide-progress; maximum: 100; }
+                    }
+                    MicroText { text: PlayGuideDialog.guide-progress-text; vertical-alignment: center; }
+                }
+            }
+            if PlayGuideDialog.scanning: HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                VerticalLayout { alignment: center; AsciiSpinner { } }
+                MicroText { text: "scanning"; vertical-alignment: center; }
+            }
+            if PlayGuideDialog.fixing: HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                VerticalLayout { alignment: center; AsciiSpinner { } }
+                MicroText { text: "enabling Windows features"; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    width: 120px;
+                    TrackBar { value: PlayGuideDialog.fix-progress; maximum: 100; }
+                }
+            }
+        }
+
+        // Body: 5-step rail + active step detail
+        HorizontalLayout {
+            spacing: 16px;
+            min-height: 360px;
+
+            VerticalLayout {
+                width: 260px;
+                alignment: start;
+                spacing: 4px;
+                for step[i] in PlayGuideDialog.steps: StepCard {
+                    step: step;
+                    current: i == PlayGuideDialog.current-index;
+                    clicked => { PlayGuideDialog.select-step(i); }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: 6px;
+                MicroText { text: root.cur.progress-text; color: Theme.accent; }
+                PageTitle { text: root.cur.title; font-size: 20px; }
+                PageSubtitle { text: root.cur.subtitle; }
+                Rectangle { height: 4px; }
+                ProseText { text: root.cur.body; max-width: 500px; }
+
+                Rectangle { height: 6px; }
+                Callout {
+                    edge: root.badge-color(root.cur.state);
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Badge {
+                            text: root.cur.state-text;
+                            kind: root.badge-color(root.cur.state);
+                            min-width: 52px;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        LabelText {
+                            text: root.cur.detail;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                if root.cur.has-action: HorizontalLayout {
+                    padding-top: 8px;
+                    alignment: start;
+                    spacing: 10px;
+                    PrimaryButton {
+                        text: PlayGuideDialog.fixing ? "working…" : root.cur.action-label;
+                        enabled: !PlayGuideDialog.scanning && !PlayGuideDialog.fixing;
+                        clicked => { PlayGuideDialog.run-step-action(); }
+                    }
+                    if PlayGuideDialog.restart-needed: SecondaryButton {
+                        text: "Restart now";
+                        clicked => { PlayGuideDialog.restart-now(); }
+                    }
+                }
+
+                if PlayGuideDialog.action-status != "": VerticalLayout {
+                    padding-top: 4px;
+                    MicroText {
+                        text: PlayGuideDialog.action-status;
+                        wrap: word-wrap;
+                        overflow: clip;
+                        max-width: 500px;
+                    }
+                }
+
+                if PlayGuideDialog.fixing: VerticalLayout {
+                    padding-top: 6px;
+                    spacing: 4px;
+                    TrackBar { value: PlayGuideDialog.fix-progress; maximum: 100; }
+                    MicroText {
+                        text: "DISM reports its own percentage; the bar moves in two halves, one per Windows feature.";
+                        wrap: word-wrap;
+                        overflow: clip;
+                    }
+                }
+            }
+        }
+
+        // Footer bar
+        GlassPanel {
+            pad-left: 16px;
+            pad-right: 16px;
+            pad-top: 10px;
+            pad-bottom: 10px;
+            HorizontalLayout {
+                spacing: 10px;
+                GhostButton {
+                    text: "Rescan PC";
+                    enabled: !PlayGuideDialog.scanning && !PlayGuideDialog.fixing;
+                    tooltip: "Re-run the readiness scan (virtualization, hypervisor, platform, game)";
+                    clicked => { PlayGuideDialog.scan(); }
+                }
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: 8px;
+                    if !PlayGuideDialog.fixing: MicroText {
+                        text: PlayGuideDialog.overall-state-text;
+                        vertical-alignment: center;
+                    }
+                    if PlayGuideDialog.fixing: HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; AsciiSpinner { } }
+                        VerticalLayout {
+                            alignment: center;
+                            width: 200px;
+                            TrackBar { value: PlayGuideDialog.fix-progress; maximum: 100; }
+                        }
+                    }
+                }
+                SecondaryButton {
+                    text: "Back";
+                    min-width: 100px;
+                    enabled: PlayGuideDialog.current-index > 0;
+                    clicked => { PlayGuideDialog.go-back(); }
+                }
+                PrimaryButton {
+                    text: root.is-last ? "Finish" : "Next";
+                    min-width: 100px;
+                    clicked => {
+                        if (root.is-last) {
+                            PlayGuideDialog.finish();
+                        } else {
+                            PlayGuideDialog.go-forward();
+                        }
+                    }
+                }
+            }
+        }
     }
 }

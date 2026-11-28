@@ -1,12 +1,11 @@
-// Placeholder for Views/DriverExitDialog as an overlay: its agent replaces this file. Keep the names
-// `DriverExitDialog` (state) and `DriverExitDialogView` (the view): ui/shell/dialog-layer.slint shows the view
-// for the key "driver-exit", and src/dialogs.rs opens it with `dialogs::show("driver-exit", ...)`.
-// Answers (DriverExitChoice): 0 Cancel, 1 Keep, 2 Uninstall; -1 (closed) counts as Cancel. The
-// shell reads do-not-ask-again after an answer other than Cancel (src/shutdown.rs).
+// Views/DriverExitDialog as an overlay: shown on exit when the virtual display driver is still
+// installed and "do not ask again" has not been checked.
+// Answers (DriverExitChoice): 0 Cancel, 1 Keep, 2 Uninstall; -1 (closed) counts as Cancel.
+// src/shutdown.rs reads DriverExitDialog.do-not-ask-again after an answer other than Cancel.
 import { Theme } from "../components/theme.slint";
 import { GhostButton, SecondaryButton, PrimaryButton } from "../components/buttons.slint";
 import { CheckBox } from "../components/inputs.slint";
-import { ProseText } from "../components/text.slint";
+import { PageSubtitle, ProseText } from "../components/text.slint";
 import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
 
 export global DriverExitDialog {
@@ -14,27 +13,52 @@ export global DriverExitDialog {
 }
 
 export component DriverExitDialogView inherits DialogFrame {
+    kicker: "OPTIMA · ATTENTION";
+    tone: 1;
+    card-width: 560px;
     cancel-answer: 0;
-    Text {
-        text: "Remove the virtual display driver?";
-        font-family: Theme.font-body;
-        font-size: Theme.size-title;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-    Rectangle { height: 10px; }
-    ProseText { text: "coming in the port"; }
-    CheckBox {
-        text: "Do not ask again";
-        checked <=> DriverExitDialog.do-not-ask-again;
-    }
-    HorizontalLayout {
-        padding-top: 18px;
-        spacing: 8px;
-        alignment: end;
-        GhostButton { text: "Cancel"; clicked => { Dialogs.answer(0); } }
-        SecondaryButton { text: "Keep driver"; clicked => { Dialogs.answer(1); } }
-        PrimaryButton { text: "Remove driver"; clicked => { Dialogs.answer(2); } }
+    default-answer: 1;
+
+    VerticalLayout {
+        Text {
+            text: "Driver still installed";
+            font-family: Theme.font-body;
+            font-size: Theme.size-title;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Rectangle { height: 4px; }
+        PageSubtitle { text: "the virtual display driver stays on this PC after Optima closes"; }
+        Rectangle { height: 10px; }
+        ProseText {
+            text: "Closing Optima does not remove the virtual display driver. It stays installed in Windows, switched off, until a game session uses it again.";
+        }
+        Rectangle { height: 8px; }
+        ProseText {
+            text: "Keep it if you plan to use the virtual display again. Uninstalling takes one administrator prompt and can be undone at any time from the Display page.";
+        }
+        Rectangle { height: 14px; }
+        CheckBox {
+            text: "do not ask again when I close Optima";
+            checked <=> DriverExitDialog.do-not-ask-again;
+        }
+        HorizontalLayout {
+            padding-top: 14px;
+            spacing: 10px;
+            GhostButton {
+                text: "Cancel";
+                clicked => { Dialogs.answer(0); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            SecondaryButton {
+                text: "Uninstall driver";
+                clicked => { Dialogs.answer(2); }
+            }
+            PrimaryButton {
+                text: "Keep driver";
+                clicked => { Dialogs.answer(1); }
+            }
+        }
     }
 }

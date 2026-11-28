@@ -19,7 +19,7 @@ export { DiscordLinkDialog } from "dialogs/discord-link.slint";
 export { DiscordPresenceDialog } from "dialogs/discord-presence.slint";
 export { CustomResolutionDialog } from "dialogs/custom-resolution.slint";
 export { SetupWizardDialog, WizardCheck } from "dialogs/setup-wizard.slint";
-export { PlayGuideDialog } from "dialogs/play-guide.slint";
+export { PlayGuideDialog, PlayGuideStepRow } from "dialogs/play-guide.slint";
 
 // The other windows.
 export { SplashWindow } from "splash.slint";
@@ -27,12 +27,15 @@ export { ConsoleWindow } from "console.slint";
 
 // The pages: each exports its state global and its page (contract: src/pages/mod.rs).
 import { HomeState, HomePage } from "pages/home.slint";
+export { HomeModeRow, HomeWidgetSlot, HomeCatalogEntry, HomeCatalogGroup } from "pages/home.slint";
 import { PlayState, PlayPage } from "pages/play.slint";
+export { StepRow, ProfileChip, NoticeRow } from "pages/play.slint";
 import { PerformanceState, PerformancePage } from "pages/performance.slint";
 import { SessionsState, SessionsPage } from "pages/sessions.slint";
 import { CompState, CompPage } from "pages/comp.slint";
 import { BoostState, BoostPage } from "pages/boost.slint";
 import { DisplayState, DisplayPage } from "pages/display.slint";
+export { DisplayMonitorRow } from "pages/display.slint";
 import { SettingsState, SettingsPage } from "pages/settings.slint";
 export { SettingsRowText, SettingsCardEntry, SettingsSectionEntry, AccentSwatch, SavedChip, SavedChipLine } from "pages/settings.slint";
 import { DebugState, DebugPage } from "pages/debug.slint";

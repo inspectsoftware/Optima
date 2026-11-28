@@ -1,13 +1,29 @@
-// Placeholder for Views/DisplayView.xaml: the page's agent replaces this file, keeping the names
-// `DisplayState` and `DisplayPage` (the contract is at the top of src/pages/mod.rs).
+// Views/DisplayView.xaml (full UI written in Batch 4; shared DisplayState properties declared
+// here now so HOME's DISPLAYS widget binds directly to DisplayState).
 import { Theme } from "../components/theme.slint";
 import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
 import { Section } from "../components/glass.slint";
 import { ScrollView } from "../components/lists.slint";
 
+export struct DisplayMonitorRow {
+    device-name: string,
+    displayed-name: string,
+    original-name: string,
+    current-mode: string,
+    is-primary: bool,
+    is-active: bool,
+    is-hidden: bool,
+    editing: bool,
+    edit-name: string,
+}
+
 export global DisplayState {
-    // On screen: the page is open and the window is showing (src/pages/display.rs sets it).
     in property <bool> on-screen;
+    in property <string> provider-name: "---";
+    in property <bool> virtual-display-active;
+    in property <string> virtual-display-mode-text: "---";
+    in property <[DisplayMonitorRow]> display-rows;
+    callback refresh();
 }
 
 export component DisplayPage inherits ScrollView {

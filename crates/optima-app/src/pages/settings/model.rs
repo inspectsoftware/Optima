@@ -11,18 +11,17 @@ use optima_core::theming::{accent, motion_policy};
 // ---------------------------------------------------------------- the page
 
 pub struct Section {
-    pub key: &'static str,
     pub label: &'static str,
     pub blurb: &'static str,
 }
 
 pub const SECTIONS: [Section; 6] = [
-    Section { key: "player", label: "Player", blurb: "One tracked player. HOME, sessions and Discord follow whoever is tracked here." },
-    Section { key: "appearance", label: "Appearance", blurb: "Applies the moment you save." },
-    Section { key: "discord", label: "Discord", blurb: "What your Discord card shows, and the OptimaBot link." },
-    Section { key: "game", label: "Game & watchdog", blurb: "What Optima does when the game starts or dies on its own." },
-    Section { key: "general", label: "General", blurb: "Start-up, tray, updates, capture and the ping target." },
-    Section { key: "advanced", label: "Advanced", blurb: "For unusual installs and for debugging. Empty means automatic." },
+    Section { label: "Player", blurb: "One tracked player. HOME, sessions and Discord follow whoever is tracked here." },
+    Section { label: "Appearance", blurb: "Applies the moment you save." },
+    Section { label: "Discord", blurb: "What your Discord card shows, and the OptimaBot link." },
+    Section { label: "Game & watchdog", blurb: "What Optima does when the game starts or dies on its own." },
+    Section { label: "General", blurb: "Start-up, tray, updates, capture and the ping target." },
+    Section { label: "Advanced", blurb: "For unusual installs and for debugging. Empty means automatic." },
 ];
 
 /// The cards: their section and their header.
