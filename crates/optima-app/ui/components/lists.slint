@@ -53,6 +53,7 @@ component ScrollBar {
 export component ScrollView {
     in-out property <length> content-y <=> fl.content-y;
     out property <length> visible-height: fl.height;
+    out property <bool> at-bottom: fl.content-height <= fl.height + 4px || -fl.content-y >= fl.content-height - fl.height - 12px;
     in property <length> spacing: 0px;
     horizontal-stretch: 1;
     vertical-stretch: 1;
