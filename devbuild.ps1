@@ -3,7 +3,7 @@
 #   .\devbuild.ps1            republish the Desktop "Optima Dev" folder and build its installer
 #   .\devbuild.ps1 -Run       ... and start the app afterwards
 #
-# Publishes the app and its elevated helper (self-contained, ReadyToRun) into
+# Publishes the app and its elevated helper (native Rust release binaries) into
 # %USERPROFILE%\Desktop\Optima Dev, then compiles a matching setup into the Installers
 # subfolder of that same folder, numbered Optima-Setup-1.exe, -2, -3 ... in build order so every
 # change leaves its own installer behind (earlier setups are kept, not overwritten). The setup excludes

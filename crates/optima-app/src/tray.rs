@@ -288,7 +288,6 @@ pub fn remove() {
     });
 }
 
-#[allow(dead_code, reason = "the COMP page's raw mouse meter: its agent calls it")]
 fn shell_hwnd() -> Option<HWND> {
     SHELL.with(|s| s.borrow().as_ref().map(|shell| shell.hwnd))
 }
@@ -296,7 +295,6 @@ fn shell_hwnd() -> Option<HWND> {
 /// RawMouseMeter.cs: raw mouse counts and the polling rate for the COMP page. Reports arrive only
 /// while Optima is the foreground app (no input sink), which is the only time the readout is
 /// looked at: as a sink the window was sent every mouse report of a game played beside it.
-#[allow(dead_code, reason = "the COMP page's raw mouse meter: its agent calls it")]
 pub struct RawMouseMeter {
     active: AtomicBool,
     counts: AtomicI64,
@@ -318,13 +316,11 @@ fn now_ms() -> u64 {
     START.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
-#[allow(dead_code, reason = "the COMP page's raw mouse meter: its agent calls it")]
 fn register_mouse(flags: RAWINPUTDEVICE_FLAGS, target: HWND) -> bool {
     let device = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x02, dwFlags: flags, hwndTarget: target };
     unsafe { RegisterRawInputDevices(&[device], size_of::<RAWINPUTDEVICE>() as u32) }.is_ok()
 }
 
-#[allow(dead_code, reason = "the COMP page's raw mouse meter: its agent calls it")]
 impl RawMouseMeter {
     /// On the UI thread (a page's callback).
     pub fn start(&self) {

@@ -1,8 +1,8 @@
 # Generates the Optima icon set from the design mark:
 #
-#   design/optima-mark.png  ->  src/Optima.App/Assets/optima.ico
-#                               src/Optima.App/Assets/optima-presence.png
-#                               src/Optima.App/Assets/optima-mark.png
+#   design/optima-mark.png  ->  crates/optima-app/assets/optima.ico
+#                               crates/optima-app/ui/assets/optima-presence.png
+#                               crates/optima-app/ui/assets/optima-mark.png
 #
 # Dev-time script, run from anywhere and commit the output:
 #
@@ -23,7 +23,8 @@
 
 param(
     [string]$Source = (Join-Path $PSScriptRoot '..\design\optima-mark.png'),
-    [string]$AssetDir = (Join-Path $PSScriptRoot '..\src\Optima.App\Assets'),
+    [string]$IcoDir = (Join-Path $PSScriptRoot '..\crates\optima-app\assets'),
+    [string]$AssetDir = (Join-Path $PSScriptRoot '..\crates\optima-app\ui\assets'),
     # Fraction of the canvas kept clear on each side, so no icon size is
     # edge-to-edge. 0.07 gives the mark ~86% of the frame.
     [double]$Padding = 0.07
@@ -302,9 +303,10 @@ foreach ($size in $sizes) {
     $frame.Dispose()
 }
 
+New-Item -ItemType Directory -Force $IcoDir | Out-Null
 New-Item -ItemType Directory -Force $AssetDir | Out-Null
 
-$icoPath = Join-Path $AssetDir 'optima.ico'
+$icoPath = Join-Path $IcoDir 'optima.ico'
 $stream = [System.IO.File]::Create($icoPath)
 try {
     $writer = New-Object System.IO.BinaryWriter($stream)

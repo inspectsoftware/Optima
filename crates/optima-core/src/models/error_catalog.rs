@@ -590,32 +590,22 @@ mod tests {
     }
 
     /// Keeps the guide honest: every error code the app can raise must have an entry. The scan
-    /// runs over the sources, so a new code fails this test until the guide gains an entry. It
-    /// reads the C# reference while `src/` exists (stage 6 deletes it) and the Rust crates.
+    /// runs over the Rust crates, so a new code fails this test until the guide gains an entry.
     #[test]
     fn every_raised_error_code_has_a_catalog_entry() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut raised = std::collections::BTreeSet::new();
 
-        let mut cs = Vec::new();
-        files(&root.join("src"), "cs", &["obj", "bin", "tests"], &mut cs);
-        for file in cs {
-            let text = std::fs::read_to_string(&file).unwrap();
-            raised.extend(quoted_codes_after(&text, "OptimaException.From(", None).into_iter().map(String::from));
-            if text.contains("DriverInstallResult.Fail") {
-                raised.extend(quoted_codes_after(&text, "Code", Some('=')).into_iter().map(String::from));
-            }
-            // The launch pipeline names its codes inline, for results and warnings alike.
-            if file.file_name().is_some_and(|n| n == "LaunchOrchestrator.cs") {
-                raised.extend(code_literals(&text).into_iter().map(String::from));
-            }
-        }
-
         let mut rs = Vec::new();
         files(&root.join("crates"), "rs", &["target"], &mut rs);
         for file in rs {
             let text = std::fs::read_to_string(&file).unwrap();
-            raised.extend(quoted_codes_after(&text, "UserFriendlyError::new(", None).into_iter().map(String::from));
+            let prod = text.split("#[cfg(test)]").next().unwrap_or(&text);
+            raised.extend(quoted_codes_after(prod, "UserFriendlyError::new(", None).into_iter().map(String::from));
+            if file.file_name().is_some_and(|n| n == "orchestrator.rs") {
+                raised.extend(quoted_codes_after(prod, "LaunchWarning::new(", None).into_iter().map(String::from));
+                raised.extend(quoted_codes_after(prod, "code:", None).into_iter().map(String::from));
+            }
         }
 
         // Outcomes the pipeline reports with a code that are not faults and have nothing to fix.

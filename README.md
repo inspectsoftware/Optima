@@ -9,7 +9,7 @@
 [![Latest release](https://img.shields.io/github/v/release/inspectsoftware/Optima?label=release&color=d4a94a)](https://github.com/inspectsoftware/Optima/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/inspectsoftware/Optima/total?color=d4a94a)](https://github.com/inspectsoftware/Optima/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
-![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![Rust](https://img.shields.io/badge/Rust-Slint-DEA584)
 [![Discord](https://img.shields.io/discord/1541945386988470382?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/bGuJ4tvsF7)
 
 [Download](#downloading) · [Features](#features) · [Building](#building) · [Security](#security-boundaries) · [Protected play](#protected-play) · [Discord](#community)
@@ -93,11 +93,11 @@ Every release carries:
 
 ## Building
 
-Requires the .NET 10 SDK on Windows 10/11.
+Requires Rust (stable, 2024 edition) on Windows 10/11.
 
 ```bash
-dotnet build
-dotnet test
+cargo build --workspace
+cargo test --workspace
 ```
 
 `.\publish.ps1` produces the runnable self-contained build in `publish/` (it stops an Optima
@@ -112,14 +112,12 @@ to republish first, `-Run` to launch the setup when done.
 Project layout:
 
 ```text
-src/Optima.Core               logic, models, orchestrator, statistics (no Windows deps)
-src/Optima.Platform.Windows   Win32/WMI: display, power, processes, elevation broker
-src/Optima.Driver             virtual display providers
-src/Optima.Monitoring         hardware monitor, ETW metrics client, SQLite store
-src/Optima.Watchdog           the elevated helper (a fixed list of commands only)
-vendor/shield                 where an official build finds Optima.Shield.exe (not in this repository)
-src/Optima.App                WPF UI
-tests/Optima.Tests            xunit suite
+crates/optima-core     logic, models, orchestrator, statistics, SQLite store (no Windows deps)
+crates/optima-win      Win32/WMI: display, virtual display driver, power, processes, elevation broker, ETW client
+crates/optima-helper   the elevated helper, packaged as Optima.Watchdog.exe (a fixed list of commands only)
+crates/optima-app      Slint UI, packaged as Optima.exe
+crates/optima-sign     release-side update signature tool (used by installer.ps1 -Release)
+vendor/shield          where an official build finds Optima.Shield.exe (not in this repository)
 ```
 
 Without the game: Settings > "mock fps provider" fakes the frametime feed, and
@@ -195,7 +193,7 @@ Protected play lets a tournament organizer check that a player's session was wat
 - Shield is closed source, so that cheat makers cannot read how it looks. It is not in this
   repository, and a build made from this repository has no Shield: it runs without protected play
   and its Settings page says so. Everything this repository does about protected play is in
-  `src/Optima.Core/Protection/ShieldLoader.cs`, which starts the program and shows what it says about
+  `crates/optima-core/src/protection.rs`, which starts the program and shows what it says about
   itself, and in the helper's `LaunchShield` command.
 - It runs only on a PC that is linked to a Discord account (Settings, DISCORD, "link account"), and
   only after the player has read the "What protected play does" screen. It cannot be turned off

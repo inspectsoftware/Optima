@@ -1,14 +1,12 @@
-# Builds the runnable, self-contained app into .\publish with one command.
+# Builds the runnable, self-contained Rust app into .\publish with one command.
 #
 #   .\publish.ps1            rebuild publish\Optima.exe
 #   .\publish.ps1 -Run       rebuild and start it
 #
-# Exists because the two-command flow in the README kept producing stale publish
-# folders: the app and the elevated helper were published separately, nobody re-ran
-# them after changes, and a running instance silently locked files. This script
-# stops running instances, cleans the folder so no stale binaries survive, and
-# publishes the helper apart from the app and merges it in afterwards, so the
-# app's newer shared dependencies always win a collision.
+# Stops any Optima processes running from the output folder, cleans stale payload files while
+# keeping Installers\ and Optima-Setup-*.exe intact, compiles optima-app and optima-helper with
+# Cargo, and lays down Optima.exe, Optima.Watchdog.exe, the bundled driver package, docs, and
+# (when present and not excluded with -NoShield) vendor\shield\Optima.Shield.exe.
 
 param(
     [switch]$Run,
@@ -23,15 +21,11 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# Assembly file version, or null when the file has none (native libraries mostly).
-function Get-AssemblyVersion([string]$path) {
-    try { return [version](Get-Item $path).VersionInfo.FileVersion } catch { return $null }
-}
 # The output may be an absolute path: the local dev pipeline publishes straight to the
 # Desktop\Optima Dev folder.
 $out = if ([System.IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $root $Output }
 
-# A running instance locks the assemblies it loaded; publishing over them fails.
+# A running instance locks its executables; publishing over them fails.
 # Only an instance started from the output folder does that. The installed copy runs from its own
 # folder, and stopping it here ended whatever session it was in with nothing put back. A process
 # whose path cannot be read is the elevated helper of some Optima, seen from an ordinary shell: it
@@ -92,65 +86,69 @@ if ((Test-Path $out) -and (Test-Path (Join-Path $out "Optima.exe"))) {
     }
 }
 
-# ReadyToRun precompiles the assemblies, trading a little disk for a colder, faster first
-# paint: the launcher and its helper both start from a jitted-nothing state today.
-#
-# The helper is published into a folder of its own and merged in *after* the app, because the two
-# share dependencies at different versions (TraceEvent drags 6.x Microsoft.Extensions.* into the
-# helper) and MSBuild skips a copy whose destination is newer than its source. The helper's freshly
-# compiled copies are always newer than the app's package files, so publishing both into one folder
-# let the older assembly win and the launcher died on startup with "could not load file or assembly".
-# Publishing apart, app first and helper merged in without overwriting anything, removes the race
-# rather than trying to win it.
-$helperOut = Join-Path $root "artifacts\helper-publish"
-if (Test-Path $helperOut) { Remove-Item -Recurse -Force $helperOut }
-Write-Host "publishing Optima.Watchdog ($Configuration $Runtime)"
-dotnet publish (Join-Path $root "src\Optima.Watchdog") -c $Configuration -r $Runtime --self-contained -o $helperOut --nologo -v quiet -p:PublishReadyToRun=true
-if ($LASTEXITCODE -ne 0) { throw "publishing Optima.Watchdog failed (exit $LASTEXITCODE)" }
+$shieldSrc = Join-Path $root "vendor\shield\Optima.Shield.exe"
+$includeShield = (-not $NoShield) -and (Test-Path $shieldSrc)
+$profile = if ($Configuration -ieq "Debug") { "debug" } else { "release" }
 
-Write-Host "publishing Optima.App ($Configuration $Runtime)"
-$includeShield = if ($NoShield) { "false" } else { "true" }
-dotnet publish (Join-Path $root "src\Optima.App") -c $Configuration -r $Runtime --self-contained -o $out --nologo -v quiet -p:PublishReadyToRun=true "-p:IncludeShield=$includeShield"
-if ($LASTEXITCODE -ne 0) { throw "publishing Optima.App failed (exit $LASTEXITCODE)" }
+$prevShieldEnv = $env:OPTIMA_SHIELD_BUNDLED
+$env:OPTIMA_SHIELD_BUNDLED = if ($includeShield) { "true" } else { "false" }
 
-# The helper's own files always travel; everything else only fills gaps the app left, so a shared
-# dependency stays at the app's version whichever of the two was compiled last.
-Write-Host "merging the elevated helper into the payload"
-$merged = 0
-foreach ($file in Get-ChildItem $helperOut -File -Recurse) {
-    $relative = $file.FullName.Substring($helperOut.Length + 1)
-    $destination = Join-Path $out $relative
-    if ($relative -notlike "Optima.Watchdog.*" -and (Test-Path $destination)) { continue }
-    $folder = Split-Path $destination -Parent
-    if (-not (Test-Path $folder)) { New-Item -ItemType Directory -Force $folder | Out-Null }
-    Copy-Item $file.FullName $destination -Force
-    $merged++
-}
-Remove-Item -Recurse -Force $helperOut
-Write-Host "helper files added: $merged"
-
-# The payload has to be the app's own assemblies: a shared dependency left at an older version is
-# not a cosmetic problem, it is a launcher that cannot start. Compared by version rather than by
-# timestamp, since a timestamp comparison is what caused the problem in the first place.
-$appBin = Join-Path $root "src\Optima.App\bin\$Configuration\net10.0-windows\$Runtime"
-$stale = @()
-foreach ($source in Get-ChildItem $appBin -File -Filter *.dll) {
-    if ($source.Name -like "Optima.Watchdog*") { continue }
-    $published = Join-Path $out $source.Name
-    if (-not (Test-Path $published)) { continue }
-    $expected = Get-AssemblyVersion $source.FullName
-    $actual = Get-AssemblyVersion $published
-    if ($expected -and $actual -and $actual -lt $expected) {
-        $stale += "$($source.Name): payload $actual, app $expected"
+Push-Location $root
+try {
+    $cargoArgs = @("build", "-p", "optima-app", "-p", "optima-helper")
+    if ($profile -eq "release") { $cargoArgs += "--release" }
+    Write-Host "building optima-app and optima-helper ($Configuration $Runtime)"
+    & cargo @cargoArgs
+    if ($LASTEXITCODE -ne 0) { throw "cargo build failed (exit $LASTEXITCODE)" }
+} finally {
+    Pop-Location
+    if ($null -eq $prevShieldEnv) {
+        Remove-Item Env:OPTIMA_SHIELD_BUNDLED -ErrorAction SilentlyContinue
+    } else {
+        $env:OPTIMA_SHIELD_BUNDLED = $prevShieldEnv
     }
 }
-if ($stale.Count -gt 0) {
-    throw ("the payload carries older assemblies than the app builds:`n  " + ($stale -join "`n  "))
+
+$targetDir = Join-Path $root "target\$profile"
+$appBin = Join-Path $targetDir "optima.exe"
+$helperBin = Join-Path $targetDir "optima-helper.exe"
+if (-not (Test-Path $appBin)) { throw "expected binary not found: $appBin" }
+if (-not (Test-Path $helperBin)) { throw "expected binary not found: $helperBin" }
+
+New-Item -ItemType Directory -Force $out | Out-Null
+Copy-Item $appBin (Join-Path $out "Optima.exe") -Force
+Copy-Item $helperBin (Join-Path $out "Optima.Watchdog.exe") -Force
+
+foreach ($doc in @("CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.md")) {
+    $src = Join-Path $root $doc
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $out $doc) -Force
+    }
+}
+
+$driversSrc = Join-Path $root "drivers"
+if (Test-Path $driversSrc) {
+    $driversDst = Join-Path $out "drivers"
+    foreach ($file in Get-ChildItem $driversSrc -File -Recurse) {
+        $relative = $file.FullName.Substring($driversSrc.Length + 1)
+        if ($relative -ieq "README.md") { continue }
+        $dest = Join-Path $driversDst $relative
+        $parent = Split-Path $dest -Parent
+        if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Force $parent | Out-Null }
+        Copy-Item $file.FullName $dest -Force
+    }
+}
+
+if ($includeShield) {
+    Copy-Item $shieldSrc (Join-Path $out "Optima.Shield.exe") -Force
 }
 
 $exe = Join-Path $out "Optima.exe"
-$stamp = (Get-Item $exe).LastWriteTime
-Write-Host "done: $exe (built $stamp)"
+$helper = Join-Path $out "Optima.Watchdog.exe"
+$exeInfo = Get-Item $exe
+$helperInfo = Get-Item $helper
+Write-Host ("done: {0} ({1:N1} MB, built {2})" -f $exe, ($exeInfo.Length / 1MB), $exeInfo.LastWriteTime)
+Write-Host ("helper: {0} ({1:N1} MB)" -f $helper, ($helperInfo.Length / 1MB))
 
 # Optima Shield is not built here: it arrives as vendor\shield\Optima.Shield.exe. Say which kind of
 # payload this is, so a build without it is never published by accident.

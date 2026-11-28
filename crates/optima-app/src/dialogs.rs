@@ -17,9 +17,9 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::{Dialogs, GlassDialog, MainWindow};
 
-#[allow(dead_code, reason = "the pages' half of the shell's API: their agents call it")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
+    #[allow(dead_code)]
     Neutral,
     Warning,
     Danger,
@@ -128,7 +128,6 @@ pub fn kicker(tone: Tone) -> &'static str {
 }
 
 /// GlassDialog.Confirm: true when the second button was chosen.
-#[allow(dead_code, reason = "the pages' half of the shell's API: their agents call it")]
 pub fn confirm(heading: &str, body: &str, cancel: &str, confirm: &str, tone: Tone, answered: impl FnOnce(bool) + 'static) {
     ask(heading, body, tone, &[cancel, confirm], move |answer| answered(answer == 1));
 }

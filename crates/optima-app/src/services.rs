@@ -1,7 +1,6 @@
 //! The small services of Optima.App/Services: autostart, the player switcher, the Checks tab's
 //! by-hand tools (RepairService), the first-run fixes and the repair built on them, what the
 //! Shield loader asks of Windows, and the redacted archives (CrashExporter).
-#![allow(dead_code, reason = "the pages' half of these services (Settings, DEBUG, the setup wizard): their agents call it")]
 
 use std::fs;
 use std::io;

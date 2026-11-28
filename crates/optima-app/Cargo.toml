@@ -44,3 +44,5 @@ windows = { workspace = true, features = [
 
 [build-dependencies]
 slint-build = "=1.18.1"
+# Icon, asInvoker + PerMonitorV2 manifest, and version metadata, compiled into the optima bin only.
+winresource = "0.1"

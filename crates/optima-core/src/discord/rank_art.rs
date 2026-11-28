@@ -6,9 +6,9 @@
 
 /// Where the rank art is served from, as the published repository holds it. Discord accepts a
 /// plain https URL in an image field, so nobody has to upload ten icons to the developer portal.
-const PUBLIC_BASE_URL: &str = "https://raw.githubusercontent.com/inspectsoftware/Optima/master/src/Optima.App/Assets/Ranks/";
+const PUBLIC_BASE_URL: &str = "https://raw.githubusercontent.com/inspectsoftware/Optima/master/crates/optima-app/ui/assets/ranks/";
 
-/// Ladder tier index to the file name in Assets/Ranks. Tier 0 is calibrating, which the artwork
+/// Ladder tier index to the file name in ui/assets/ranks. Tier 0 is calibrating, which the artwork
 /// calls "unranked": honest about a provisional rank.
 const SLUGS: [&str; 10] = [
     "unranked", // 0 calibrating

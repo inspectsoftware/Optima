@@ -27,7 +27,7 @@ const MATCH_POLL: Duration = Duration::from_secs(3);
 /// The asset the card prefers for its large image (upload Assets/optima-presence.png in the
 /// developer portal keeping the filename), and where it points until the application has it.
 const PRESENCE_ART_KEY: &str = "optima-presence";
-const PRESENCE_ART_URL: &str = "https://raw.githubusercontent.com/inspectsoftware/Optima/master/src/Optima.App/Assets/optima-presence.png";
+const PRESENCE_ART_URL: &str = "https://raw.githubusercontent.com/inspectsoftware/Optima/master/crates/optima-app/ui/assets/optima-presence.png";
 const BUTTONS: [(&str, &str); 2] = [("Join Discord", "https://discord.gg/tktZe8fkmj"), ("Beta", "https://github.com/inspectsoftware/Optima/releases")];
 
 /// One connection to the Discord client's IPC pipe.

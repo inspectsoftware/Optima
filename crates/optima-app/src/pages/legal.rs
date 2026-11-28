@@ -2,6 +2,7 @@
 //! shipped LICENSE and THIRD-PARTY-NOTICES.md files read beside the executable.
 use std::cell::RefCell;
 use std::fs;
+#[cfg(debug_assertions)]
 use std::path::PathBuf;
 use std::rc::Rc;
 

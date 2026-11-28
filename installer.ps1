@@ -38,7 +38,7 @@ param(
     # and signed for the in-app update (Optima-Setup-<version>.exe.sig beside it). Stops before
     # building anything when the signing key is not on this machine.
     [switch]$Release,
-    # The private key of the update signature. Never in a repository; see tools\Optima.SignUpdate.
+    # The private key of the update signature. Never in a repository; see crates\optima-sign.
     [string]$SigningKey = (Join-Path $env:USERPROFILE ".optima\update-signing-key.pem")
 )
 
@@ -77,11 +77,11 @@ if (-not (Test-Path (Join-Path $sourceDir "Optima.exe"))) {
     throw "$sourceDir\Optima.exe not found. Run .\installer.ps1 -Publish first (or publish.ps1, then installer.ps1)."
 }
 
-# Version for the setup filename and Add/Remove Programs entry; the app's own
-# msbuild property is the single source of truth.
-$version = dotnet msbuild (Join-Path $root "src\Optima.App\Optima.App.csproj") -getProperty:Version -nologo | Select-Object -Last 1
-if ($LASTEXITCODE -ne 0 -or -not $version) { throw "could not read the app version" }
-$version = $version.Trim()
+# Version for the setup filename and Add/Remove Programs entry; the Cargo workspace version is the
+# single source of truth.
+$cargoToml = Get-Content (Join-Path $root "Cargo.toml") -Raw
+if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw "could not read the app version from Cargo.toml" }
+$version = $Matches[1].Trim()
 Write-Host "Optima version: $version"
 
 # --- The compiler ------------------------------------------------------------
@@ -124,13 +124,17 @@ Write-Host "done: $setup"
 if ($Release) {
     # Signed, and then checked the way an installed Optima will check it: against the public key
     # compiled into this very source tree. A key file that does not belong to that key fails here.
-    $signer = Join-Path $root "tools\Optima.SignUpdate"
-    dotnet run --project $signer -c Release -- sign $setup $version $SigningKey
-    if ($LASTEXITCODE -ne 0) { throw "signing the setup failed (exit $LASTEXITCODE)" }
-    dotnet run --project $signer -c Release -- verify $setup $version
-    if ($LASTEXITCODE -ne 0) {
-        Remove-Item "$setup.sig" -ErrorAction SilentlyContinue
-        throw "the signature does not verify against the public key in UpdateSignature.cs: $SigningKey is not the key this build trusts."
+    Push-Location $root
+    try {
+        cargo run --release -p optima-sign -- sign $setup $version $SigningKey
+        if ($LASTEXITCODE -ne 0) { throw "signing the setup failed (exit $LASTEXITCODE)" }
+        cargo run --release -p optima-sign -- verify $setup $version
+        if ($LASTEXITCODE -ne 0) {
+            Remove-Item "$setup.sig" -ErrorAction SilentlyContinue
+            throw "the signature does not verify against the public key in crates\optima-core\src\updates.rs: $SigningKey is not the key this build trusts."
+        }
+    } finally {
+        Pop-Location
     }
     Write-Host "release: upload BOTH files to the GitHub release tagged v$version"
     Write-Host "  $setup"
