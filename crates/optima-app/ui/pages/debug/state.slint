@@ -1,0 +1,158 @@
+// DebugViewModel and its tabs' view models (IssuesViewModel, ChecksViewModel, CrashesViewModel, the
+// error guide): what the DEBUG page shows and can do. src/pages/debug/ fills it; it outlives a visit.
+import { Theme } from "../../components/theme.slint";
+
+// RepairButton: a repair as a button on an issue's card.
+export struct DebugRepair {
+    id: string,
+    title: string,
+    tooltip: string,
+}
+
+// IssueCard. `level` is the severity in the log's level names (the edge and badge colour).
+export struct DebugIssue {
+    key: string,
+    code: string,
+    title: string,
+    tag: string,
+    level: string,
+    repaired: bool,
+    repairing: bool,
+    detail: string,
+    repair-note: string,
+    seen: string,
+    repairs: [DebugRepair],
+    has-guide: bool,
+    guide-what: string,
+    guide-why: string,
+    guide-fixes: [string],
+    evidence: string,
+}
+
+// RepairHistoryRow.
+export struct DebugHistoryRow {
+    when: string,
+    who: string,
+    what: string,
+    about: string,
+    outcome: string,
+    summary: string,
+    worked: bool,
+}
+
+export struct DebugIgnoredRow {
+    key: string,
+    title: string,
+    since: string,
+}
+
+// A DiagnosticResult. status: 0 pass, 1 warning, 2 fail, 3 skipped.
+export struct DebugCheckRow {
+    name: string,
+    status: int,
+    reason: string,
+    fix: string,
+    details: string,
+}
+
+// CrashBundleRow.
+export struct DebugCrashRow {
+    name: string,
+    captured: string,
+    path: string,
+}
+
+// ErrorCatalogEntry.
+export struct DebugGuideRow {
+    code: string,
+    title: string,
+    what: string,
+    why: string,
+    fixes: [string],
+}
+
+export global DebugState {
+    // On screen: the page is open and the window is showing (src/pages/debug sets it).
+    in property <bool> on-screen;
+    // The open tab: 0 issues, 1 checks, 2 log, 3 crashes, 4 error guide.
+    in-out property <int> tab;
+    callback tab-chosen(int);
+
+    // ISSUES
+    in property <string> issues-label: "ISSUES";
+    in property <string> issues-status;
+    in property <bool> scanning;
+    in property <string> headline;
+    in property <[string]> modes: ["off", "safe repairs only", "everything it can"];
+    in-out property <int> mode-index: 2;
+    in property <string> mode-text;
+    in property <bool> has-issues;
+    in property <[DebugIssue]> issues;
+    in property <[DebugHistoryRow]> history;
+    in property <[DebugIgnoredRow]> ignored;
+    callback scan-now();
+    callback mode-chosen(int);
+    callback run-repair(string, string, string);
+    callback dismiss(string);
+    callback ignore(string);
+    callback stop-ignoring(string);
+    callback copy-report(string);
+
+    // CHECKS
+    in property <bool> checks-running;
+    in property <[DebugCheckRow]> results;
+    in property <string> summary;
+    in property <string> heartbeat: "not checked yet";
+    in property <string> repair-status;
+    in property <bool> latency-scanning;
+    in property <string> latency-status: "not run yet · asks for administrator rights once";
+    callback run-all();
+    callback scan-latency();
+    callback refresh-heartbeat();
+    callback restart-platform();
+    callback redetect();
+    callback open-graphics-settings();
+    callback open-apps-settings();
+    callback restore-backups();
+    callback support-archive();
+    callback rerun-setup();
+
+    // CRASHES
+    in property <[DebugCrashRow]> crashes;
+    in property <string> crash-status;
+    callback capture-crash();
+    callback open-crashes-folder();
+    callback export-crash(string);
+
+    // ERROR GUIDE
+    in-out property <string> guide-search;
+    in property <[DebugGuideRow]> guide;
+    in property <string> guide-status;
+    callback guide-search-edited(string);
+    callback copy-error(string);
+
+    // LogLevelToBrushConverter.
+    public pure function level-color(level: string) -> color {
+        if (level == "ERROR" || level == "CRITICAL") { return Theme.fail; }
+        if (level == "WARN") { return Theme.warn; }
+        if (level == "INFO") { return Theme.info; }
+        return Theme.text-muted;
+    }
+
+    // DiagnosticStatusToBrushConverter.
+    public pure function status-color(status: int) -> color {
+        if (status == 0) { return Theme.ok; }
+        if (status == 1) { return Theme.warn; }
+        if (status == 2) { return Theme.fail; }
+        return Theme.text-muted;
+    }
+
+    // DiagnosticStatusToTagConverter.
+    public pure function status-tag(status: int) -> string {
+        if (status == 0) { return "OK"; }
+        if (status == 1) { return "WARN"; }
+        if (status == 2) { return "FAIL"; }
+        if (status == 3) { return "SKIP"; }
+        return "??";
+    }
+}

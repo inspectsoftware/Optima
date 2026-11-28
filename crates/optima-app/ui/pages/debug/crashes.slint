@@ -1,0 +1,55 @@
+// Views/DebugTabs/CrashesTab.xaml: the bundles the Watchdog saves when the game ends badly.
+import { Theme } from "../../components/theme.slint";
+import { GlassPanel } from "../../components/glass.slint";
+import { GhostButton } from "../../components/buttons.slint";
+import { ScrollView } from "../../components/lists.slint";
+import { LabelText, ValueText, MicroText, ProseText, TableRow } from "../../components/text.slint";
+import { DebugState } from "state.slint";
+import { SectionHead } from "parts.slint";
+
+export component CrashesTab inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+
+        GlassPanel {
+            pad-left: 18px;
+            SectionHead {
+                header: "CRASHES";
+                GhostButton {
+                    text: "capture now";
+                    tooltip: "Writes a bundle from the current platform logs even without a crash";
+                    clicked => { DebugState.capture-crash(); }
+                }
+                GhostButton {
+                    text: "open folder";
+                    clicked => { DebugState.open-crashes-folder(); }
+                }
+            }
+            ProseText {
+                max-width: 720px;
+                text: "When Critical Ops ends with failure markers in Google Play Games' own logs, the Watchdog saves a bundle here: a plain-text timeline plus the relevant log excerpt. Export makes a redacted zip that is safe to share with developers.";
+            }
+            Rectangle { height: 6px; }
+            for row in DebugState.crashes: TableRow {
+                ValueText { text: row.name; width: 260px; vertical-alignment: center; }
+                ValueText { text: row.captured; color: Theme.text-muted; horizontal-stretch: 1; vertical-alignment: center; }
+                GhostButton {
+                    text: "export redacted zip";
+                    clicked => { DebugState.export-crash(row.path); }
+                }
+            }
+            if DebugState.crashes.length == 0: VerticalLayout {
+                padding-top: 4px;
+                LabelText { text: "no crash bundles captured"; }
+            }
+            if DebugState.crash-status != "": VerticalLayout {
+                padding-top: 6px;
+                MicroText { text: DebugState.crash-status; color: Theme.ok; }
+            }
+        }
+    }
+}

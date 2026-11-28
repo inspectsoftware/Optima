@@ -67,6 +67,10 @@ pub fn repoint_autostart_if_stale() {
 
 /// Settings' "start with Windows". The error's text when the registry said no.
 pub fn apply_autostart(enabled: bool) -> Option<String> {
+    // As repoint_autostart_if_stale: a run on a copy of the data leaves the user's Run value alone.
+    if std::env::var_os("OPTIMA_DATA_DIR").is_some() {
+        return None;
+    }
     let result = Key::create(CURRENT_USER, RUN_KEY).and_then(|key| match std::env::current_exe() {
         Ok(exe) if enabled => key.set_string(RUN_VALUE, &run_command(&exe)),
         _ => key.delete_value(RUN_VALUE),
@@ -512,6 +516,9 @@ impl FirstRunFix {
     }
 
     pub fn clear_resume() {
+        if std::env::var_os("OPTIMA_DATA_DIR").is_some() {
+            return;
+        }
         if let Some(key) = Key::open(CURRENT_USER, RUN_ONCE_KEY).filter(|k| k.value("OptimaSetupResume").is_some()) {
             drop(key);
             let _ = Key::create(CURRENT_USER, RUN_ONCE_KEY).and_then(|k| k.delete_value("OptimaSetupResume"));

@@ -1,30 +1,125 @@
-// Placeholder for Views/DiscordLinkWindow as an overlay: its agent replaces this file. Keep the names
-// `DiscordLinkDialog` (state) and `DiscordLinkDialogView` (the view): ui/shell/dialog-layer.slint shows the view
-// for the key "discord-link", and src/dialogs.rs opens it with `dialogs::show("discord-link", ...)`.
-// Answers: -1 (closed).
+// Views/DiscordLinkWindow as an overlay: the user types the code /link sent them, and Optima redeems
+// it with the Critical Ops account it has on file (src/pages/settings/link.rs). Opened with
+// `dialogs::show_with("discord-link", ...)`. Answers: 1 linked (the bot confirmed), -1 closed.
+// While the bot is asked the dialog cannot be closed: closed then, the bot went on to link and
+// Optima never heard the answer.
 import { Theme } from "../components/theme.slint";
-import { GhostButton } from "../components/buttons.slint";
-import { ProseText } from "../components/text.slint";
+import { GhostButton, PrimaryButton } from "../components/buttons.slint";
+import { LabelText, MicroText } from "../components/text.slint";
+import { TextBox } from "../components/inputs.slint";
 import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
 
 export global DiscordLinkDialog {
-    in-out property <string> note;
+    in property <string> tracker-text;
+    in property <string> identity-text;
+    in property <string> status-text;
+    in property <bool> copy-visible;
+    in property <bool> link-enabled: true;
+    in property <bool> claiming;
+    in-out property <string> code;
+    callback code-edited(string);
+    callback link();
+    callback open-discord();
 }
 
 export component DiscordLinkDialogView inherits DialogFrame {
-    Text {
-        text: "Link Discord";
-        font-family: Theme.font-body;
-        font-size: Theme.size-title;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-    Rectangle { height: 10px; }
-    ProseText { text: "coming in the port"; }
-    HorizontalLayout {
-        padding-top: 18px;
-        alignment: end;
-        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+    kicker: "OPTIMA · LINK DISCORD";
+    card-width: 640px;
+    closable: !DiscordLinkDialog.claiming;
+    init => { code-box.focus(); }
+
+    // Esc from inside the content (the code box has the focus).
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (!DiscordLinkDialog.claiming) {
+                    Dialogs.answer(-1);
+                }
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            Text {
+                text: "Link your Critical Ops account";
+                font-family: Theme.font-body;
+                font-size: Theme.size-title;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 6px; }
+            MicroText {
+                text: "In Discord, run /link with OptimaBot. It answers with a code that works once, for a few minutes; type that code here and Optima binds the Critical Ops account it already tracks to your Discord account. The bot never sees your Discord password, and Discord never sees your game account.";
+                wrap: word-wrap;
+                overflow: clip;
+            }
+            Rectangle { height: 14px; }
+            HorizontalLayout {
+                spacing: 12px;
+                LabelText { text: "link code"; vertical-alignment: center; }
+                code-box := TextBox {
+                    label: "link code";
+                    text <=> DiscordLinkDialog.code;
+                    edited(text) => { DiscordLinkDialog.code-edited(text); }
+                    accepted => {
+                        if (DiscordLinkDialog.link-enabled) {
+                            DiscordLinkDialog.link();
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 10px; }
+            HorizontalLayout {
+                spacing: 12px;
+                LabelText { text: "tracker"; vertical-alignment: center; }
+                MicroText {
+                    text: DiscordLinkDialog.tracker-text;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    overflow: clip;
+                    horizontal-stretch: 1;
+                }
+            }
+            Rectangle { height: 10px; }
+            MicroText {
+                text: DiscordLinkDialog.identity-text;
+                wrap: word-wrap;
+                overflow: clip;
+            }
+            if DiscordLinkDialog.status-text != "": VerticalLayout {
+                padding-top: 12px;
+                Text {
+                    text: DiscordLinkDialog.status-text;
+                    font-family: Theme.font-body;
+                    font-size: Theme.size-body;
+                    color: Theme.accent;
+                    wrap: word-wrap;
+                }
+            }
+            HorizontalLayout {
+                padding-top: 16px;
+                alignment: end;
+                spacing: 8px;
+                if DiscordLinkDialog.copy-visible: GhostButton {
+                    text: "copy code from Discord";
+                    min-width: 180px;
+                    tooltip: "Opens the Optima Discord server, where /link answers";
+                    clicked => { DiscordLinkDialog.open-discord(); }
+                }
+                GhostButton {
+                    text: "Close";
+                    min-width: 90px;
+                    enabled: !DiscordLinkDialog.claiming;
+                    clicked => { Dialogs.answer(-1); }
+                }
+                PrimaryButton {
+                    text: "Link account";
+                    min-width: 160px;
+                    enabled: DiscordLinkDialog.link-enabled;
+                    clicked => { DiscordLinkDialog.link(); }
+                }
+            }
+        }
     }
 }

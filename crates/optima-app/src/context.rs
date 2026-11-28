@@ -108,6 +108,8 @@ pub struct AppContext {
 
     pub session_store: Arc<dyn SessionStore>,
     pub metrics: Arc<dyn PerformanceMetricsProvider>,
+    /// `metrics` when it is the real capture (none with the mock): PLAY asks it for the helper.
+    pub capture: Option<Arc<EtwMetricsProviderClient>>,
     pub network: Arc<dyn optima_core::abstractions::NetworkQualityMonitor>,
     pub hardware: Arc<dyn PerformanceMonitor>,
     pub boost_recorder: Arc<BoostSessionRecorder>,
@@ -235,10 +237,10 @@ impl AppContext {
         let issues = Arc::new(IssueEngine::new(IssueStateFile::new(store.clone(), paths.issues_file.clone()), checks, clock.clone()));
         let launch_support = Arc::new(HealthLaunchSupport::new(issues.clone(), virtual_display.clone(), clock.clone()));
 
-        let metrics: Arc<dyn PerformanceMetricsProvider> = if settings.get().use_mock_metrics_provider {
-            Arc::new(MockMetricsProvider::new(optima_core::json::unix_ticks_now() as u64))
-        } else {
-            Arc::new(EtwMetricsProviderClient::new(elevation.clone(), settings.service.clone()))
+        let capture = (!settings.get().use_mock_metrics_provider).then(|| Arc::new(EtwMetricsProviderClient::new(elevation.clone(), settings.service.clone())));
+        let metrics: Arc<dyn PerformanceMetricsProvider> = match &capture {
+            Some(capture) => capture.clone(),
+            None => Arc::new(MockMetricsProvider::new(optima_core::json::unix_ticks_now() as u64)),
         };
         let network: Arc<dyn optima_core::abstractions::NetworkQualityMonitor> =
             Arc::new(NetworkQualityMonitor::new(Arc::new(WindowsEndpointDiscovery::new()), settings.service.clone()));
@@ -417,6 +419,7 @@ impl AppContext {
             recovery,
             session_store,
             metrics,
+            capture,
             network,
             hardware,
             boost_recorder,

@@ -1,27 +1,1400 @@
-// Placeholder for Views/BoostView.xaml: the page's agent replaces this file, keeping the names
-// `BoostState` and `BoostPage` (the contract is at the top of src/pages/mod.rs).
+// Views/BoostView.xaml: the master dial and the six numbers beside it, the resource flow, and the
+// six boosts, each a card that says what it is doing this second. src/pages/boost.rs keeps it up.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
+import { PageTitle, PageSubtitle, ProseText, MicroText, LabelText, ValueText } from "../components/text.slint";
 import { ScrollView } from "../components/lists.slint";
+import { SecondaryButton, GhostButton } from "../components/buttons.slint";
+import { Switch, CheckBox, ComboBox, TextBox, Expander } from "../components/inputs.slint";
+import { Sparkline } from "../components/charts.slint";
+import { TrackBar } from "../components/feedback.slint";
+import { BoostDial } from "../components/dial.slint";
+
+// One of the six numbers beside the dial. `bar` is out of 100; `live` lights the edge.
+export struct BoostTile {
+    kicker: string,
+    value: string,
+    unit: string,
+    line: string,
+    bar: float,
+    live: bool,
+}
+
+// A stacked resource bar: each part's share (they add up to 100, or to 1 when unmeasured) and its
+// label, shown only where it fits whole.
+export struct BoostFlow {
+    note: string,
+    game: float,
+    game-label: string,
+    held: float,
+    held-label: string,
+    other: float,
+    other-label: string,
+    standby: float,
+    standby-label: string,
+    freed: float,
+    freed-label: string,
+    idle: float,
+    idle-label: string,
+}
+
+// One rung of the priority ladder; `height` in pixels.
+export struct BoostRung {
+    name: string,
+    height: float,
+    chosen: bool,
+    lit: bool,
+}
+
+// One demoted program: how many of its processes are held back and what they use together.
+export struct BoostHeldRow {
+    name: string,
+    count: string,
+    cpu-text: string,
+    cpu: float,
+    scale: float,
+}
+
+export struct BoostAdapter {
+    name: string,
+    tag: string,
+}
 
 export global BoostState {
     // On screen: the page is open and the window is showing (src/pages/boost.rs sets it).
     in property <bool> on-screen;
+
+    // The dial: the master switch, kept in memory only.
+    in property <bool> boost-on;
+    in property <bool> engaged;
+    in property <int> armed-mask;
+    in property <string> summary;
+    callback toggle-boost();
+
+    // The header's light and line, and the six numbers.
+    in property <string> phase: "OFF";
+    in property <string> header-status;
+    in property <[BoostTile]> tiles;
+
+    // Resource flow.
+    in property <BoostFlow> processor-flow;
+    in property <BoostFlow> memory-flow;
+    in property <[float]> game-share;
+    in property <string> game-share-text;
+
+    // 01 Priority guard
+    in-out property <bool> guard-enabled;
+    in property <string> guard-state;
+    in property <string> guard-detail;
+    in property <[BoostRung]> rungs;
+    in property <[string]> priority-options: ["Unchanged", "Normal", "AboveNormal", "High"];
+    in-out property <int> priority-index;
+    callback guard-toggled(bool);
+    callback priority-chosen(int);
+
+    // 02 Memory cleaner
+    in-out property <bool> cleaner-enabled;
+    in property <string> cleaner-state;
+    in property <string> cleaner-detail;
+    in property <string> cleaner-memory;
+    in property <bool> cleaner-needs-helper;
+    in property <bool> cleaner-busy;
+    in-out property <string> free-below;
+    in-out property <string> standby-above;
+    in property <string> cleaner-standby-text;
+    in property <string> cleaner-free-text;
+    // Each purge of the last half hour, as a share of the line from its left end.
+    in property <[float]> purge-ticks;
+    callback cleaner-toggled(bool);
+    callback thresholds-edited();
+    callback purge-now();
+    callback start-helper();
+
+    // 03 Timer resolution
+    in-out property <bool> timer-enabled;
+    in property <string> timer-state;
+    in property <string> timer-detail;
+    in property <string> timer-windows;
+    in property <string> timer-held-text;
+    in property <bool> timer-held-live;
+    // The lower comb's period in milliseconds (0: one tick at the start of the comb).
+    in property <float> timer-comb-ms;
+    in property <[string]> timer-choices: ["1.0", "0.5"];
+    in-out property <int> timer-index;
+    in property <bool> timer-global-available;
+    in-out property <bool> timer-global-on;
+    in property <string> timer-global-text;
+    callback timer-toggled(bool);
+    callback timer-chosen(int);
+    callback timer-global-toggled(bool);
+
+    // 04 Background
+    in property <string> background-state;
+    in property <[BoostHeldRow]> held-rows;
+    in property <string> held-empty;
+    in-out property <bool> demotion-enabled;
+    in property <string> demotion-detail;
+    in-out property <bool> wifi-paused;
+    in property <string> wifi-detail;
+    in-out property <string> demotion-names;
+    callback demotion-toggled(bool);
+    callback names-edited(string);
+    callback reset-names();
+    callback wifi-toggled(bool);
+
+    // 05 Cores
+    in property <string> cores-state;
+    in property <[bool]> core-cells;
+    in property <string> cores-cells-text;
+    in-out property <bool> keep-cores-awake;
+    in property <string> cores-detail;
+    in-out property <bool> core-placement;
+    in property <string> placement-detail;
+    in-out property <bool> power-floor;
+    in property <string> power-floor-detail;
+
+    // 06 Graphics
+    in property <string> gpu-state;
+    in property <[BoostAdapter]> adapters;
+    in property <bool> gpu-pref-set;
+    in property <string> gpu-pref-text;
+    in-out property <bool> gpu-high-performance;
+    in property <string> gpu-detail;
+    in-out property <bool> gpu-priority-high;
+    in property <string> gpu-priority-detail;
+
+    // Any of the game extras' five switches (cores and graphics) was flipped.
+    callback extras-toggled();
+}
+
+// Boost's energy: molten amber, the same in both themes because it reads on either ground.
+global Molten {
+    out property <brush> across: @linear-gradient(90deg, #e8b45a 0%, #ff7a1a 100%);
+    out property <brush> up: @linear-gradient(180deg, #ffb347 0%, #b8862b 100%);
+    out property <color> hot: #ff9a3c;
+    out property <color> hot-wash: #ffb34714;
+    out property <color> on-molten: #16130b;
+    // Held back by Boost: a grey diagonal hatch.
+    out property <color> hatch-ground: #aab2ba33;
+    out property <color> hatch-line: #aab2bacc;
+}
+
+component Hatch inherits Rectangle {
+    clip: true;
+    background: Molten.hatch-ground;
+    for i in max(0, ceil((root.width + root.height) / 8px)): Path {
+        x: i * 8px - root.height;
+        y: 0;
+        width: root.height;
+        height: root.height;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 1;
+        viewbox-height: 1;
+        stroke: Molten.hatch-line;
+        stroke-width: 2.2px;
+        MoveTo { x: 0; y: 1; }
+        LineTo { x: 1; y: 0; }
+    }
+}
+
+// Boost.Card: the surface with a hairline.
+component Card inherits Rectangle {
+    in property <length> pad: 16px;
+    in property <length> pad-top: root.pad;
+    in property <length> pad-bottom: root.pad;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-width: lay.preferred-width;
+    preferred-height: lay.preferred-height;
+    lay := VerticalLayout {
+        alignment: start;
+        padding-left: root.pad;
+        padding-right: root.pad;
+        padding-top: root.pad-top;
+        padding-bottom: root.pad-bottom;
+        @children
+    }
+}
+
+// Boost.Well: the field-coloured box under a card's header, 104 px tall, 12 px under it.
+component Well inherits VerticalLayout {
+    in property <bool> auto-height;
+    padding-top: 12px;
+    Rectangle {
+        height: root.auto-height ? max(104px, inner.preferred-height + 26px) : 104px;
+        background: Theme.field;
+        border-width: 1px;
+        border-color: Theme.hairline;
+        clip: true;
+        inner := VerticalLayout {
+            x: 13px;
+            y: 13px;
+            width: parent.width - 26px;
+            height: parent.height - 26px;
+            @children
+        }
+    }
+}
+
+// A boost's state: filled while it is doing something, outlined while it waits, grey when off.
+component Pill inherits Rectangle {
+    in property <string> text;
+    property <bool> off: root.text == "OFF";
+    property <bool> working: root.text == "HOLDING" || root.text == "RUNNING" || root.text == "ACTIVE"
+        || root.text == "WATCHING" || root.text == "AWAKE" || root.text == "SET";
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    width: t.preferred-width + 16px;
+    height: t.preferred-height + 7px;
+    background: root.working ? Molten.hot : transparent;
+    border-width: 1px;
+    border-color: root.off ? Theme.hairline-strong : (root.working ? Molten.hot : Theme.accent);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    t := Text {
+        x: 8px;
+        y: 2px;
+        text: root.text;
+        font-family: Theme.font-mono;
+        font-size: Theme.size-micro;
+        color: root.off ? Theme.text-muted : (root.working ? Molten.on-molten : Theme.accent);
+    }
+}
+
+// The card's top line: its number, its name, its state and (for a single boost) its switch.
+component CardHeader inherits HorizontalLayout {
+    in property <string> number;
+    in property <string> name;
+    in property <string> state;
+    spacing: 10px;
+    MicroText { text: root.number; vertical-alignment: center; }
+    Text {
+        text: root.name;
+        font-family: Theme.font-body;
+        font-size: 15px;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    VerticalLayout {
+        alignment: center;
+        Pill { text: root.state; }
+    }
+    @children
+}
+
+// Boost.Detail: what the boost is doing, in a sentence or two.
+component Detail inherits VerticalLayout {
+    in property <string> text;
+    padding-top: 12px;
+    Text {
+        text: root.text;
+        font-family: Theme.font-prose;
+        font-size: 12.5px;
+        color: Theme.text;
+        wrap: word-wrap;
+        min-height: 34px;
+    }
+}
+
+// One switch of a card that holds several: its name and the switch.
+component SwitchRow inherits HorizontalLayout {
+    in property <string> name;
+    in-out property <bool> checked;
+    callback toggled(bool);
+    padding-top: 10px;
+    spacing: 10px;
+    Text {
+        text: root.name;
+        font-family: Theme.font-body;
+        font-size: 13px;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    Switch {
+        checked <=> root.checked;
+        label: root.name;
+        toggled(v) => { root.toggled(v); }
+    }
+}
+
+// Boost.Foot: a hairline, then the boost's terms in small print.
+component Foot inherits VerticalLayout {
+    in property <string> text;
+    padding-top: 10px;
+    Rectangle { height: 1px; background: Theme.hairline; }
+    Rectangle { height: 10px; }
+    MicroText {
+        text: root.text;
+        wrap: word-wrap;
+        overflow: clip;
+    }
+}
+
+component WrappedMicro inherits MicroText {
+    wrap: word-wrap;
+    overflow: clip;
+}
+
+// Small print with room above it.
+component Note inherits VerticalLayout {
+    in property <string> text;
+    in property <length> gap: 10px;
+    padding-top: root.gap;
+    WrappedMicro { text: root.text; }
+}
+
+// A part's label, shown only where it fits whole.
+component PartLabel inherits Text {
+    in property <string> label;
+    in property <bool> bold;
+    in property <length> box-width;
+    x: 8px;
+    text: root.label;
+    font-family: Theme.font-mono;
+    font-size: Theme.size-micro;
+    font-weight: root.bold ? 600 : 400;
+    vertical-alignment: center;
+    visible: root.label != "" && self.preferred-width + 14px <= root.box-width;
+}
+
+// Boost.FlowBar (labelled, in a frame) and Boost.FlowBarPlain (the memory cleaner's well).
+component FlowBar inherits Rectangle {
+    in property <BoostFlow> flow;
+    in property <bool> plain;
+    property <length> inset: root.plain ? 0px : 3px;
+    property <length> w: root.width - 2 * root.inset;
+    property <float> total: max(0.0001, root.flow.game + root.flow.held + root.flow.other + root.flow.standby + root.flow.freed + root.flow.idle);
+    property <length> u: root.w / root.total;
+    property <length> x1: root.inset + root.flow.game * root.u;
+    property <length> x2: root.x1 + root.flow.held * root.u;
+    property <length> x3: root.x2 + root.flow.other * root.u;
+    property <length> x4: root.x3 + root.flow.standby * root.u;
+    property <length> x5: root.x4 + root.flow.freed * root.u;
+    background: root.plain ? transparent : Theme.field;
+    border-width: root.plain ? 0px : 1px;
+    border-color: Theme.hairline;
+
+    Rectangle {
+        x: root.inset;
+        y: root.inset;
+        width: max(0px, root.flow.game * root.u - 2px);
+        height: root.height - 2 * root.inset;
+        background: Molten.across;
+        clip: true;
+        if !root.plain: PartLabel { label: root.flow.game-label; bold: true; color: Molten.on-molten; height: parent.height; box-width: parent.width; }
+    }
+    if !root.plain: Rectangle {
+        x: root.x1;
+        y: root.inset;
+        width: max(0px, root.flow.held * root.u - 2px);
+        height: root.height - 2 * root.inset;
+        clip: true;
+        Hatch { }
+        PartLabel { label: root.flow.held-label; bold: true; color: Molten.on-molten; height: parent.height; box-width: parent.width; }
+    }
+    Rectangle {
+        x: root.x2;
+        y: root.inset;
+        width: max(0px, root.flow.other * root.u - 2px);
+        height: root.height - 2 * root.inset;
+        background: Theme.hairline-strong;
+        clip: true;
+        if !root.plain: PartLabel { label: root.flow.other-label; color: Theme.text-secondary; height: parent.height; box-width: parent.width; }
+    }
+    Rectangle {
+        x: root.x3;
+        y: root.inset;
+        width: max(0px, root.flow.standby * root.u - 2px);
+        height: root.height - 2 * root.inset;
+        background: root.plain ? Theme.text-muted.with-alpha(0.55) : Theme.hairline;
+        clip: true;
+        if !root.plain: PartLabel { label: root.flow.standby-label; color: Theme.text-secondary; height: parent.height; box-width: parent.width; }
+    }
+    Rectangle {
+        x: root.x4;
+        y: root.inset;
+        width: max(0px, root.flow.freed * root.u - 2px);
+        height: root.height - 2 * root.inset;
+        background: Theme.ok;
+        clip: true;
+        if !root.plain: PartLabel { label: root.flow.freed-label; bold: true; color: Theme.background; height: parent.height; box-width: parent.width; }
+    }
+    Rectangle {
+        x: root.x5;
+        y: root.inset;
+        width: max(0px, root.flow.idle * root.u);
+        height: root.height - 2 * root.inset;
+        border-width: root.flow.idle > 0 ? 1px : 0px;
+        border-color: Theme.hairline;
+        clip: true;
+        if !root.plain: PartLabel { label: root.flow.idle-label; color: Theme.text-muted; height: parent.height; box-width: parent.width; }
+    }
+}
+
+// One row of a timer comb: ticks `period` of the width apart, each `tick` of a period wide.
+component Comb inherits Rectangle {
+    in property <float> period;
+    in property <float> tick;
+    in property <brush> fill;
+    height: 18px;
+    clip: true;
+    for i in max(1, ceil(1 / max(0.002, root.period))): Rectangle {
+        x: root.width * root.period * i;
+        width: max(1px, root.width * root.period * root.tick);
+        background: root.fill;
+    }
+}
+
+// The six numbers: one of them.
+component TileCard inherits Rectangle {
+    in property <BoostTile> tile;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    clip: true;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: 2px;
+        height: parent.height - 2px;
+        background: root.tile.live ? Molten.up : Theme.hairline;
+    }
+    VerticalLayout {
+        x: 17px;
+        y: 14px;
+        width: parent.width - 34px;
+        height: parent.height - 28px;
+        HorizontalLayout {
+            height: 14px;
+            MicroText { text: root.tile.kicker; horizontal-stretch: 1; vertical-alignment: center; }
+            if root.tile.live: MicroText { text: "LIVE"; color: Theme.accent; vertical-alignment: center; }
+        }
+        // Fixed boxes: the value and the line change every second.
+        Rectangle {
+            height: 46px;
+            HorizontalLayout {
+                y: 6px;
+                height: 40px;
+                spacing: 4px;
+                alignment: start;
+                Text {
+                    text: root.tile.value;
+                    font-family: Theme.font-body;
+                    font-size: 30px;
+                    font-weight: 600;
+                    color: root.tile.live ? Theme.text : Theme.text-muted;
+                    vertical-alignment: bottom;
+                }
+                Text {
+                    text: root.tile.unit;
+                    font-family: Theme.font-body;
+                    font-size: 13px;
+                    color: Theme.text-secondary;
+                    vertical-alignment: bottom;
+                    // the unit sits on the value's baseline
+                    height: 34px;
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 34px;
+            Text {
+                x: 0;
+                y: 2px;
+                width: parent.width;
+                height: parent.height - 2px;
+                text: root.tile.line;
+                font-family: Theme.font-prose;
+                font-size: 12px;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                overflow: elide;
+                vertical-alignment: top;
+            }
+        }
+        VerticalLayout {
+            padding-top: 10px;
+            TrackBar { value: root.tile.bar; maximum: 100; color: Molten.hot; }
+        }
+    }
+}
+
+// The master dial with its glow and its line underneath.
+component DialPanel inherits Rectangle {
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    clip: true;
+    min-width: lay.min-width;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    if BoostState.boost-on: Rectangle {
+        background: @radial-gradient(circle max(root.width, root.height) * 0.6 at root.width / 2 root.height * 0.44, #ff8c2824 0%, #ff8c2800 100%);
+    }
+    lay := VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 30px;
+        padding-bottom: 22px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            BoostDial {
+                width: 380px;
+                height: 380px;
+                on: BoostState.boost-on;
+                engaged: BoostState.engaged;
+                armed-mask: BoostState.armed-mask;
+                label: "Boost master switch";
+                toggle-requested => { BoostState.toggle-boost(); }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 18px;
+            MicroText {
+                max-width: 380px;
+                text: BoostState.summary + " · runs only while Critical Ops is on screen · off again every time Optima starts";
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                overflow: clip;
+            }
+        }
+    }
+}
+
+// The six numbers, `columns` to a row, filling the height they are given.
+component TileGrid inherits Rectangle {
+    in property <int> columns: 2;
+    property <int> rows: ceil(BoostState.tiles.length / root.columns);
+    property <length> cell-w: (root.width - (root.columns - 1) * 12px) / root.columns;
+    property <length> cell-h: (root.height - (root.rows - 1) * 12px) / max(1, root.rows);
+    min-height: root.rows * 136px + (root.rows - 1) * 12px;
+    preferred-height: self.min-height;
+    for tile[i] in BoostState.tiles: TileCard {
+        x: Math.mod(i, root.columns) * (root.cell-w + 12px);
+        y: floor(i / root.columns) * (root.cell-h + 12px);
+        width: root.cell-w;
+        height: root.cell-h;
+        tile: tile;
+    }
+}
+
+component LegendItem inherits HorizontalLayout {
+    in property <string> text;
+    in property <int> kind;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 10px;
+            height: 10px;
+            background: root.kind == 0 ? Molten.across : root.kind == 2 ? Theme.hairline-strong : root.kind == 3 ? Theme.hairline : root.kind == 4 ? Theme.ok : transparent;
+            border-width: root.kind == 5 ? 1px : 0px;
+            border-color: Theme.hairline-strong;
+            if root.kind == 1: Hatch { }
+        }
+    }
+    MicroText { text: root.text; color: Theme.text-secondary; vertical-alignment: center; }
+}
+
+// The demote list: one process name per line (a multi-line TextBox).
+component NamesBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    callback committed(string);
+    width: 280px;
+    height: 132px;
+    background: Theme.field;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : (ta.has-hover ? Theme.hairline-strong : Theme.field-outline);
+    clip: true;
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    fl := Flickable {
+        x: 9px;
+        y: 6px;
+        width: parent.width - 18px;
+        height: parent.height - 12px;
+        content-height: max(self.height, input.preferred-height);
+        input := TextInput {
+            width: fl.width;
+            height: max(fl.height, self.preferred-height);
+            single-line: false;
+            wrap: no-wrap;
+            font-family: Theme.font-mono;
+            font-size: Theme.size-value;
+            color: Theme.text;
+            selection-background-color: Theme.accent.with-alpha(0.35);
+            selection-foreground-color: Theme.text;
+            accessible-label: "Programs to hold back";
+            changed has-focus => {
+                if (!self.has-focus) {
+                    root.committed(self.text);
+                }
+            }
+        }
+    }
 }
 
 export component BoostPage inherits ScrollView {
+    property <length> column: min(1168px, root.width - 2 * Theme.page-pad-x - 10px);
+    // Below this the dial and the six numbers no longer fit side by side.
+    property <bool> stacked: root.column < 940px;
+
     VerticalLayout {
         alignment: start;
         padding-left: Theme.page-pad-x;
         padding-right: Theme.page-pad-x;
         padding-top: Theme.page-pad-top;
         padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Boost"; }
-        Section {
-            header: "BOOST";
-            ProseText { text: "coming in the port"; }
+
+        VerticalLayout {
+            max-width: 1168px;
+
+            // Header with the live status.
+            HorizontalLayout {
+                padding-bottom: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    PageTitle { text: "Boost"; }
+                    Rectangle { height: 4px; }
+                    PageSubtitle {
+                        text: "Every boost, live: what it holds, what it frees, and what it keeps out of the game's way";
+                        wrap: word-wrap;
+                        overflow: clip;
+                    }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    Rectangle {
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: Theme.hairline;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            padding-top: 9px;
+                            padding-bottom: 9px;
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    border-radius: 4px;
+                                    background: BoostState.phase == "ENGAGED" ? Molten.hot : BoostState.phase == "ARMED" ? Theme.accent : Theme.hairline-strong;
+                                }
+                            }
+                            ValueText {
+                                text: BoostState.header-status;
+                                color: Theme.text-secondary;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Hero: the master dial and the six numbers; the numbers go under the dial when the
+            // two do not fit side by side.
+            if !root.stacked: HorizontalLayout {
+                padding-bottom: 20px;
+                spacing: 20px;
+                DialPanel { horizontal-stretch: 440; }
+                TileGrid { horizontal-stretch: 520; columns: 2; }
+            }
+            if root.stacked: VerticalLayout {
+                padding-bottom: 20px;
+                spacing: 14px;
+                DialPanel { }
+                TileGrid { columns: 3; }
+            }
+
+            // Resource flow: where the processor and memory go right now.
+            VerticalLayout {
+                padding-bottom: 22px;
+                Card {
+                    pad: 20px;
+                    HorizontalLayout {
+                        spacing: 18px;
+                        MicroText {
+                            text: "RESOURCE FLOW";
+                            font-size: Theme.size-label;
+                            color: Theme.text-secondary;
+                        }
+                        LabelText {
+                            text: "Where the processor and memory go right now. Hatched is held back by Boost, green is what it freed.";
+                            horizontal-alignment: right;
+                            horizontal-stretch: 1;
+                            wrap: word-wrap;
+                            overflow: clip;
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 18px;
+                        spacing: 14px;
+                        HorizontalLayout {
+                            height: 30px;
+                            ValueText { text: "Processor"; width: 92px; vertical-alignment: center; }
+                            FlowBar { flow: BoostState.processor-flow; horizontal-stretch: 1; }
+                            Rectangle {
+                                width: 176px;
+                                MicroText {
+                                    width: parent.width;
+                                    text: BoostState.processor-flow.note;
+                                    font-size: 11.5px;
+                                    color: Theme.text-secondary;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 30px;
+                            ValueText { text: "Memory"; width: 92px; vertical-alignment: center; }
+                            FlowBar { flow: BoostState.memory-flow; horizontal-stretch: 1; }
+                            Rectangle {
+                                width: 176px;
+                                MicroText {
+                                    width: parent.width;
+                                    text: BoostState.memory-flow.note;
+                                    font-size: 11.5px;
+                                    color: Theme.text-secondary;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    if root.column >= 900px: HorizontalLayout {
+                        padding-top: 16px;
+                        spacing: 18px;
+                        alignment: start;
+                        LegendItem { kind: 0; text: "Critical Ops"; }
+                        LegendItem { kind: 1; text: "held back by Boost"; }
+                        LegendItem { kind: 2; text: "Windows and other apps"; }
+                        LegendItem { kind: 3; text: "standby cache"; }
+                        LegendItem { kind: 4; text: "freed by Boost's last purge"; }
+                        LegendItem { kind: 5; text: "idle or free"; }
+                    }
+                    if root.column < 900px: VerticalLayout {
+                        padding-top: 16px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 18px;
+                            alignment: start;
+                            LegendItem { kind: 0; text: "Critical Ops"; }
+                            LegendItem { kind: 1; text: "held back by Boost"; }
+                            LegendItem { kind: 2; text: "Windows and other apps"; }
+                        }
+                        HorizontalLayout {
+                            spacing: 18px;
+                            alignment: start;
+                            LegendItem { kind: 3; text: "standby cache"; }
+                            LegendItem { kind: 4; text: "freed by Boost's last purge"; }
+                            LegendItem { kind: 5; text: "idle or free"; }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: 14px;
+                        padding-bottom: 6px;
+                        MicroText { text: "GAME SHARE OF THE PROCESSOR · LAST 60 S"; horizontal-stretch: 1; }
+                        Rectangle {
+                            width: 260px;
+                            MicroText {
+                                width: parent.width;
+                                text: BoostState.game-share-text;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 56px;
+                        Sparkline {
+                            width: parent.width;
+                            height: parent.height - 1px;
+                            y: 0;
+                            values: BoostState.game-share;
+                            has-minimum: true;
+                            minimum: 0;
+                            stroke: Molten.hot;
+                        }
+                        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.hairline; }
+                    }
+                }
+            }
+
+            // The six boosts.
+            HorizontalLayout {
+                padding-bottom: 12px;
+                spacing: 18px;
+                MicroText {
+                    text: "THE SIX BOOSTS · ONE GEAR EACH";
+                    font-size: Theme.size-label;
+                    color: Theme.text-secondary;
+                }
+                LabelText {
+                    text: "Tick what the master switch drives. Each one reports what it is doing this second.";
+                    horizontal-alignment: right;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    overflow: clip;
+                }
+            }
+
+            GridLayout {
+                spacing: 12px;
+                Row {
+                    // 01 Priority guard
+                    Card {
+                        horizontal-stretch: 1;
+                        CardHeader {
+                            number: "01";
+                            name: "Priority guard";
+                            state: BoostState.guard-state;
+                            Switch {
+                                checked <=> BoostState.guard-enabled;
+                                label: "Priority guard";
+                                toggled(v) => { BoostState.guard-toggled(v); }
+                            }
+                        }
+                        Well {
+                            HorizontalLayout {
+                                for rung in BoostState.rungs: VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    padding-left: 4px;
+                                    padding-right: 4px;
+                                    alignment: end;
+                                    Rectangle {
+                                        height: rung.height * 1px;
+                                        background: rung.lit ? Molten.up : rung.chosen ? Theme.accent-glow : Theme.hairline;
+                                    }
+                                    Rectangle { height: 6px; }
+                                    MicroText {
+                                        text: rung.name;
+                                        color: rung.chosen ? Theme.text : Theme.text-muted;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                        Detail { text: BoostState.guard-detail; }
+                        Foot { text: "checks every 10 s · the original priority comes back on exit"; }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            Expander {
+                                header: "settings";
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    alignment: start;
+                                    LabelText { text: "game priority"; vertical-alignment: center; }
+                                    ComboBox {
+                                        width: 180px;
+                                        label: "game priority";
+                                        model: BoostState.priority-options;
+                                        current-index <=> BoostState.priority-index;
+                                        selected(i) => { BoostState.priority-chosen(i); }
+                                    }
+                                }
+                                Note {
+                                    gap: 10px;
+                                    text: "CPU priority for the Google Play Games process that runs Critical Ops. The guard looks every ten seconds: a game opened without Optima, an emulator that restarted and a priority another program lowered are all put right. Unchanged leaves the choice to the launch profile; a session started with PLAY applies it even with the guard off. The original priority is put back when the guard is switched off or Optima closes. High is the ceiling on purpose; Realtime can starve Windows itself.";
+                                }
+                            }
+                        }
+                    }
+
+                    // 02 Memory cleaner
+                    Card {
+                        horizontal-stretch: 1;
+                        CardHeader {
+                            number: "02";
+                            name: "Memory cleaner";
+                            state: BoostState.cleaner-state;
+                            Switch {
+                                checked <=> BoostState.cleaner-enabled;
+                                label: "Memory cleaner";
+                                toggled(v) => { BoostState.cleaner-toggled(v); }
+                            }
+                        }
+                        Well {
+                            FlowBar { height: 22px; plain: true; flow: BoostState.memory-flow; }
+                            Rectangle {
+                                height: 22px;
+                                MicroText { y: 8px; height: 14px; width: parent.width; text: "in use"; color: Theme.text-secondary; }
+                                MicroText { y: 8px; height: 14px; width: parent.width; text: BoostState.cleaner-standby-text; color: Theme.text-secondary; horizontal-alignment: center; }
+                                MicroText { y: 8px; height: 14px; width: parent.width; text: BoostState.cleaner-free-text; color: Theme.text-secondary; horizontal-alignment: right; }
+                            }
+                            Rectangle {
+                                height: 30px;
+                                Rectangle {
+                                    y: 6px;
+                                    height: 24px;
+                                    // a dashed hairline
+                                    for i in max(0, ceil(parent.width / 6px)): Rectangle {
+                                        x: i * 6px;
+                                        y: 0;
+                                        width: 3px;
+                                        height: 1px;
+                                        background: Theme.hairline;
+                                    }
+                                    for f in BoostState.purge-ticks: Rectangle {
+                                        x: parent.width * f - 1px;
+                                        y: 0;
+                                        width: 2px;
+                                        height: 10px;
+                                        background: Theme.ok;
+                                    }
+                                    MicroText {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        text: "purges · last 30 min";
+                                        font-size: 10px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: bottom;
+                                    }
+                                }
+                            }
+                        }
+                        Detail { text: BoostState.cleaner-detail; }
+                        Foot { text: "free below " + BoostState.free-below + " MB and standby above " + BoostState.standby-above + " MB · purge now works any time"; }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            Expander {
+                                header: "settings";
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    LabelText { text: "when free memory is below"; vertical-alignment: center; }
+                                    TextBox {
+                                        width: 80px;
+                                        label: "when free memory is below";
+                                        text <=> BoostState.free-below;
+                                        accepted => { BoostState.thresholds-edited(); }
+                                        changed has-focus => {
+                                            if (!self.has-focus) {
+                                                BoostState.thresholds-edited();
+                                            }
+                                        }
+                                    }
+                                    LabelText { text: "MB"; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    padding-top: 6px;
+                                    spacing: 10px;
+                                    alignment: start;
+                                    LabelText { text: "and the standby list is above"; vertical-alignment: center; }
+                                    TextBox {
+                                        width: 80px;
+                                        label: "and the standby list is above";
+                                        text <=> BoostState.standby-above;
+                                        accepted => { BoostState.thresholds-edited(); }
+                                        changed has-focus => {
+                                            if (!self.has-focus) {
+                                                BoostState.thresholds-edited();
+                                            }
+                                        }
+                                    }
+                                    LabelText { text: "MB"; vertical-alignment: center; }
+                                }
+                                if BoostState.cleaner-memory != "": VerticalLayout {
+                                    padding-top: 6px;
+                                    ValueText { text: BoostState.cleaner-memory; }
+                                }
+                                HorizontalLayout {
+                                    padding-top: 10px;
+                                    spacing: 10px;
+                                    alignment: start;
+                                    SecondaryButton {
+                                        text: "purge now";
+                                        enabled: !BoostState.cleaner-busy;
+                                        clicked => { BoostState.purge-now(); }
+                                    }
+                                    if BoostState.cleaner-needs-helper: SecondaryButton {
+                                        text: "start the helper";
+                                        enabled: !BoostState.cleaner-busy;
+                                        clicked => { BoostState.start-helper(); }
+                                    }
+                                }
+                                Note {
+                                    gap: 10px;
+                                    text: "Windows keeps recently used files in memory (the standby list) and normally hands that memory back on demand. On some systems it does so late, and the game stutters while it waits. The cleaner empties the list only when both conditions hold, which is what ISLC does; 1024 and 1024 are ISLC's defaults. It works on Windows' own cache, never on the game's memory, and a purge cannot be undone: Windows simply refills the cache as files are read again. It needs Optima's elevated helper, so switching it on, PLAY and purge now may each show one administrator prompt per Optima run. The cleaner never asks for it for a game opened without Optima (Auto-attach may ask once, for the virtual display); the page says when the helper is missing.";
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    // 03 Timer resolution
+                    Card {
+                        horizontal-stretch: 1;
+                        CardHeader {
+                            number: "03";
+                            name: "Timer resolution";
+                            state: BoostState.timer-state;
+                            Switch {
+                                checked <=> BoostState.timer-enabled;
+                                label: "Timer resolution";
+                                toggled(v) => { BoostState.timer-toggled(v); }
+                            }
+                        }
+                        Well {
+                            VerticalLayout {
+                                alignment: center;
+                                HorizontalLayout {
+                                    MicroText { width: 104px; text: "Windows 15.6 ms"; vertical-alignment: center; }
+                                    Comb {
+                                        horizontal-stretch: 1;
+                                        period: 0.15625;
+                                        tick: 0.3 / 15.625;
+                                        fill: Theme.text-muted;
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-top: 12px;
+                                    Rectangle {
+                                        width: 104px;
+                                        MicroText { width: parent.width; height: parent.height; text: BoostState.timer-held-text; vertical-alignment: center; }
+                                    }
+                                    Comb {
+                                        horizontal-stretch: 1;
+                                        period: BoostState.timer-comb-ms > 0 ? min(1, BoostState.timer-comb-ms / 100) : 1;
+                                        tick: 0.3 / max(0.45, BoostState.timer-comb-ms > 0 ? BoostState.timer-comb-ms : 100);
+                                        fill: BoostState.timer-held-live ? Molten.hot : Theme.hairline-strong;
+                                    }
+                                }
+                                Rectangle { height: 8px; }
+                                MicroText {
+                                    text: "both combs span 100 ms";
+                                    font-size: 10px;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+                        Detail { text: BoostState.timer-detail; }
+                        Foot { text: "held only while the game is on screen · released the moment it leaves"; }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            Expander {
+                                header: "settings";
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    alignment: start;
+                                    LabelText { text: "resolution"; vertical-alignment: center; }
+                                    ComboBox {
+                                        width: 100px;
+                                        label: "resolution";
+                                        model: BoostState.timer-choices;
+                                        current-index <=> BoostState.timer-index;
+                                        selected(i) => { BoostState.timer-chosen(i); }
+                                    }
+                                    LabelText { text: "ms"; vertical-alignment: center; }
+                                }
+                                VerticalLayout {
+                                    padding-top: 10px;
+                                    LabelText {
+                                        text: BoostState.timer-windows;
+                                        wrap: word-wrap;
+                                        overflow: clip;
+                                    }
+                                }
+                                if BoostState.timer-global-available: VerticalLayout {
+                                    padding-top: 10px;
+                                    CheckBox {
+                                        text: "system-wide timer requests";
+                                        checked <=> BoostState.timer-global-on;
+                                        toggled(v) => { BoostState.timer-global-toggled(v); }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 25px;
+                                        padding-top: 2px;
+                                        MicroText { text: "Windows 11 · administrator · needs a restart"; }
+                                    }
+                                    if BoostState.timer-global-text != "": Note {
+                                        gap: 4px;
+                                        text: BoostState.timer-global-text;
+                                    }
+                                }
+                                Note {
+                                    gap: 10px;
+                                    text: "Windows wakes sleeping threads on a tick, 15.6 ms apart by default. A finer tick makes frame pacing and input timing more even, at the cost of some battery life, so it is held only while the game is on screen and released when it leaves. The card reports what Windows applied, not what was asked for. 1.0 ms is the documented step; 0.5 ms uses the same system call other timer tools use. Lower is not always better: if 0.5 ms feels no different, stay on 1.0.";
+                                }
+                            }
+                        }
+                    }
+
+                    // 04 Background: programs held back and Wi-Fi scans paused, one gear
+                    Card {
+                        horizontal-stretch: 1;
+                        CardHeader {
+                            number: "04";
+                            name: "Background";
+                            state: BoostState.background-state;
+                        }
+                        Well {
+                            if BoostState.held-empty == "": VerticalLayout {
+                                alignment: start;
+                                spacing: 5px;
+                                for row in BoostState.held-rows: HorizontalLayout {
+                                    height: 14px;
+                                    Rectangle {
+                                        width: 112px;
+                                        MicroText { width: parent.width; height: parent.height; text: row.name; color: Theme.text; }
+                                    }
+                                    Rectangle {
+                                        width: 30px;
+                                        MicroText { width: parent.width; height: parent.height; text: row.count; horizontal-alignment: right; }
+                                    }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        Rectangle {
+                                            x: 8px;
+                                            y: (parent.height - 6px) / 2;
+                                            width: parent.width - 16px;
+                                            height: 6px;
+                                            background: Theme.hairline;
+                                            clip: true;
+                                            Hatch {
+                                                x: 0;
+                                                width: parent.width * max(0, min(1, row.cpu / max(0.0001, row.scale)));
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 48px;
+                                        MicroText { width: parent.width; height: parent.height; text: row.cpu-text; color: Theme.text-secondary; horizontal-alignment: right; }
+                                    }
+                                }
+                            }
+                            if BoostState.held-empty != "": Text {
+                                text: BoostState.held-empty;
+                                font-family: Theme.font-prose;
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                vertical-stretch: 1;
+                            }
+                        }
+                        SwitchRow {
+                            name: "Programs held back";
+                            checked <=> BoostState.demotion-enabled;
+                            toggled(v) => { BoostState.demotion-toggled(v); }
+                        }
+                        Detail { text: BoostState.demotion-detail; }
+                        SwitchRow {
+                            name: "Wi-Fi scans paused";
+                            checked <=> BoostState.wifi-paused;
+                            toggled(v) => { BoostState.wifi-toggled(v); }
+                        }
+                        Detail { text: BoostState.wifi-detail; }
+                        Foot { text: "programs: read each second · new ones caught within 20 s · nothing is closed · Wi-Fi: nothing to do over a cable"; }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            Expander {
+                                header: "settings";
+                                HorizontalLayout {
+                                    alignment: start;
+                                    NamesBox {
+                                        text <=> BoostState.demotion-names;
+                                        committed(t) => { BoostState.names-edited(t); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-top: 8px;
+                                    alignment: start;
+                                    GhostButton {
+                                        text: "back to the built-in list";
+                                        clicked => { BoostState.reset-names(); }
+                                    }
+                                }
+                                Note {
+                                    gap: 10px;
+                                    text: "One process name per line, with or without .exe. While Critical Ops is on screen each listed program runs at below-normal priority in Windows' efficiency mode, so it gets processor time only when the game is not asking for it; programs that start mid-game are caught within twenty seconds. When the game leaves, the switch is turned off or Optima closes, each one gets back exactly the priority it had, and if Optima itself dies mid-game the next start puts them back. Windows, the game, Google Play Games and Optima are never touched, whatever the list says. Voice and music apps are left out of the built-in list on purpose: a demoted Discord is a stuttering call.";
+                                }
+                                Note {
+                                    gap: 10px;
+                                    text: "Wi-Fi scans paused: even while connected, Windows looks for other networks about once a minute, and each look takes the radio off your network for a moment, which shows as a ping spike every minute or so. While Critical Ops is on screen Optima asks Windows to skip those looks and to keep the connection in its streaming mode. Both last only while Optima holds them: they end when the game leaves, the switch is turned off or Optima closes, and Windows drops them by itself if Optima stops. Windows may refuse the scan pause to a program without administrator rights; the line under the switch says what it accepted.";
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    // 05 Cores: parking off, best-core placement and the power floor, one gear
+                    Card {
+                        horizontal-stretch: 1;
+                        CardHeader {
+                            number: "05";
+                            name: "Cores";
+                            state: BoostState.cores-state;
+                        }
+                        Well {
+                            cells := Rectangle {
+                                vertical-stretch: 1;
+                                property <int> rows: max(1, ceil(BoostState.core-cells.length / 16));
+                                property <length> cw: self.width / 16;
+                                property <length> ch: self.height / self.rows;
+                                for lit[i] in BoostState.core-cells: Rectangle {
+                                    x: Math.mod(i, 16) * cells.cw + 2px;
+                                    y: floor(i / 16) * cells.ch + 2px;
+                                    width: cells.cw - 4px;
+                                    height: cells.ch - 4px;
+                                    border-width: 1px;
+                                    border-color: Theme.hairline;
+                                    if lit: Rectangle {
+                                        x: 1px;
+                                        y: 1px;
+                                        width: parent.width - 2px;
+                                        height: parent.height - 2px;
+                                        background: Molten.up;
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 20px;
+                                MicroText {
+                                    y: 6px;
+                                    width: parent.width;
+                                    height: 14px;
+                                    text: BoostState.cores-cells-text;
+                                    font-size: 10px;
+                                }
+                            }
+                        }
+                        SwitchRow {
+                            name: "Core parking off";
+                            checked <=> BoostState.keep-cores-awake;
+                            toggled => { BoostState.extras-toggled(); }
+                        }
+                        Detail { text: BoostState.cores-detail; }
+                        SwitchRow {
+                            name: "Best cores for the game";
+                            checked <=> BoostState.core-placement;
+                            toggled => { BoostState.extras-toggled(); }
+                        }
+                        Detail { text: BoostState.placement-detail; }
+                        SwitchRow {
+                            name: "Power floor";
+                            checked <=> BoostState.power-floor;
+                            toggled => { BoostState.extras-toggled(); }
+                        }
+                        Detail { text: BoostState.power-floor-detail; }
+                        Foot { text: "parking: no change on High or Ultimate Performance plans · placement: never fewer than six cores · power floor: battery speed left alone"; }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            Expander {
+                                header: "about";
+                                WrappedMicro {
+                                    text: "Core parking puts idle cores to sleep and wakes them on demand; the wake-up is a small hitch at exactly the wrong moment. The switch sets the active power plan to keep all cores awake for the match and writes the plan's own value back afterwards. It changes nothing on High or Ultimate Performance, which already do this, and it costs battery on a laptop. Best cores for the game gives the Google Play Games emulator, whose virtual processors are threads of its own, a set of cores while the game is on screen: the performance cores on a hybrid processor, the die with the larger cache on a dual-die X3D, then the fastest cores by Windows' own ranking, leaving the core of processor 0 and the slowest core to Windows and the rest. It is never fewer than six cores. It is taken off when the game leaves, and a start after a crash takes off one left behind. Power floor sets the active power plan's minimum processor state to 100% on mains, so the processor does not clock down between frames and ramp up again, and turns USB selective suspend off, so Windows does not put an idle mouse, keyboard or headset to sleep and miss the first input after it. On battery the processor is left as the plan has it. Each value is changed only where the plan does not have it already, and the plan's own values are written back when the game leaves, also after a crash.";
+                                }
+                            }
+                        }
+                    }
+
+                    // 06 Graphics: high-performance adapter and GPU priority, one gear
+                    Card {
+                        horizontal-stretch: 1;
+                        CardHeader {
+                            number: "06";
+                            name: "Graphics";
+                            state: BoostState.gpu-state;
+                        }
+                        // Grows past the other wells' height: a desktop can have three graphics
+                        // adapters, and the preference line under them must not be cut off.
+                        Well {
+                            auto-height: true;
+                            VerticalLayout {
+                                alignment: center;
+                                vertical-stretch: 1;
+                                for adapter in BoostState.adapters: VerticalLayout {
+                                    padding-bottom: 4px;
+                                    Rectangle {
+                                        border-width: 1px;
+                                        border-color: Theme.hairline;
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            padding-top: 4px;
+                                            padding-bottom: 4px;
+                                            spacing: 10px;
+                                            Text {
+                                                text: adapter.name;
+                                                font-family: Theme.font-body;
+                                                font-size: 12.5px;
+                                                color: Theme.text;
+                                                overflow: elide;
+                                                horizontal-stretch: 1;
+                                                vertical-alignment: center;
+                                            }
+                                            MicroText { text: adapter.tag; vertical-alignment: center; }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    border-width: 1px;
+                                    border-color: BoostState.gpu-pref-set ? Molten.hot : Theme.hairline;
+                                    background: BoostState.gpu-pref-set ? Molten.hot-wash : transparent;
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        padding-top: 4px;
+                                        padding-bottom: 4px;
+                                        spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 8px;
+                                                height: 8px;
+                                                border-radius: 4px;
+                                                background: BoostState.gpu-pref-set ? Molten.hot : Theme.hairline-strong;
+                                            }
+                                        }
+                                        MicroText { text: BoostState.gpu-pref-text; color: Theme.text; horizontal-stretch: 1; }
+                                    }
+                                }
+                            }
+                        }
+                        SwitchRow {
+                            name: "High-performance adapter";
+                            checked <=> BoostState.gpu-high-performance;
+                            toggled => { BoostState.extras-toggled(); }
+                        }
+                        Detail { text: BoostState.gpu-detail; }
+                        SwitchRow {
+                            name: "Higher GPU priority";
+                            checked <=> BoostState.gpu-priority-high;
+                            toggled => { BoostState.extras-toggled(); }
+                        }
+                        Detail { text: BoostState.gpu-priority-detail; }
+                        Foot { text: "adapter: a standing Windows setting · priority: high, never realtime · both taken back when switched off or when Optima closes"; }
+                        VerticalLayout {
+                            padding-top: 8px;
+                            Expander {
+                                header: "about";
+                                WrappedMicro {
+                                    text: "The same per-app choice as Windows Settings, Display, Graphics: it matters on a PC with two graphics adapters (most gaming laptops) and does nothing on a PC with one. It is a standing Windows setting, and Windows reads it the next time the game starts. Boost takes back the preference it set when it is switched off or when Optima closes, and puts back the choice the game had before; high performance you set in Windows yourself is left alone. Higher GPU priority asks the graphics kernel to run the Google Play Games emulator's work on the graphics card ahead of other programs' while the game is on screen. It uses high, never realtime, which can starve the desktop itself. The class the emulator had comes back when the game leaves, and a start after a crash puts back one left behind. It helps most when something else uses the graphics card during a match: a browser, a stream, a recording.";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

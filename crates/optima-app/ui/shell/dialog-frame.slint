@@ -22,6 +22,8 @@ export component DialogFrame {
     // What Esc answers, and what Enter answers when it is 0 or more.
     in property <int> cancel-answer: -1;
     in property <int> default-answer: -1;
+    // False while the dialog must not go (DiscordLink while the bot is asked): Esc and X do nothing.
+    in property <bool> closable: true;
 
     // The page behind is out of reach while a dialog is up.
     Rectangle {
@@ -32,7 +34,9 @@ export component DialogFrame {
     fs := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Escape) {
-                Dialogs.answer(root.cancel-answer);
+                if (root.closable) {
+                    Dialogs.answer(root.cancel-answer);
+                }
                 return accept;
             }
             if (event.text == Key.Return && root.default-answer >= 0) {
@@ -74,6 +78,7 @@ export component DialogFrame {
                     danger: true;
                     label: "Close";
                     tooltip: "Close";
+                    enabled: root.closable;
                     clicked => { Dialogs.answer(-1); }
                 }
             }

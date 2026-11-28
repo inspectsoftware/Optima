@@ -1,28 +1,224 @@
-// Placeholder for Views/CompView.xaml: the page's agent replaces this file, keeping the names
-// `CompState` and `CompPage` (the contract is at the top of src/pages/mod.rs).
+// Views/CompView.xaml: gear checks for competitive play (network ping + Wi-Fi link, raw mouse
+// polling rate & DPI check, key timing + display scale, and hardware thermals/load).
+// src/pages/comp.rs fills CompState.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
+import { PageTitle, PageSubtitle, LabelText, ValueText, MicroText } from "../components/text.slint";
 import { Section } from "../components/glass.slint";
 import { ScrollView } from "../components/lists.slint";
+import { SecondaryButton, GhostButton } from "../components/buttons.slint";
+import { TextBox } from "../components/inputs.slint";
+import { LeaderRow } from "page-parts.slint";
 
 export global CompState {
-    // On screen: the page is open and the window is showing (src/pages/comp.rs sets it).
-    in property <bool> on-screen;
+    in-out property <string> ping-target: "1.1.1.1";
+    in property <string> ping-result;
+    in property <bool> ping-busy;
+    in property <string> wifi-result: "not checked yet";
+    callback run-ping-test();
+    callback refresh-wifi();
+
+    in property <bool> mouse-meter-active;
+    in property <string> mouse-counts: "0";
+    in property <string> mouse-polling-rate: "move the mouse...";
+    in-out property <string> dpi-distance: "10";
+    in property <string> dpi-result;
+    callback toggle-mouse-meter();
+    callback reset-mouse-counts();
+    callback compute-dpi();
+
+    in-out property <string> key-test-text;
+    in property <string> key-interval-result: "press keys in the box...";
+    in property <string> display-scale-text: "---";
+    callback test-key-down();
+
+    in property <string> cpu-thermal-text: "---";
+    in property <string> gpu-thermal-text: "---";
 }
 
 export component CompPage inherits ScrollView {
-    VerticalLayout {
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Comp"; }
-        PageSubtitle { text: "Gear checks for competitive play · every readout states its honest limits"; }
-        Section {
-            header: "COMP";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 900px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+
+            VerticalLayout {
+                PageTitle { text: "Comp"; }
+                PageSubtitle { text: "Gear checks for competitive play · every readout states its honest limits"; }
+            }
+
+            Section {
+                header: "NETWORK";
+                VerticalLayout {
+                    spacing: 0px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        TextBox {
+                            width: 180px;
+                            horizontal-stretch: 0;
+                            text <=> CompState.ping-target;
+                            label: "Host to ping";
+                            placeholder: "1.1.1.1";
+                            accepted => { CompState.run-ping-test(); }
+                        }
+                        Rectangle { width: 2px; }
+                        SecondaryButton {
+                            text: "run ping test";
+                            enabled: !CompState.ping-busy;
+                            clicked => { CompState.run-ping-test(); }
+                        }
+                        SecondaryButton {
+                            text: "wifi link";
+                            clicked => { CompState.refresh-wifi(); }
+                        }
+                    }
+                    if CompState.ping-result != "": VerticalLayout {
+                        padding-top: 10px;
+                        ValueText { text: CompState.ping-result; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        padding-top: 6px;
+                        ValueText { text: CompState.wifi-result; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        MicroText {
+                            max-width: 720px;
+                            text: "Ten pings, a quarter second apart. During a real session the PERFORMANCE page measures the game's own connection instead; this test is for the link in general.";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            Section {
+                header: "MOUSE";
+                VerticalLayout {
+                    spacing: 0px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        SecondaryButton {
+                            text: CompState.mouse-meter-active ? "stop meter" : "start meter";
+                            clicked => { CompState.toggle-mouse-meter(); }
+                        }
+                        GhostButton {
+                            text: "reset counts";
+                            clicked => { CompState.reset-mouse-counts(); }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 10px;
+                        max-width: 560px;
+                        LeaderRow { label: "polling rate"; value: CompState.mouse-polling-rate; value-width: 160px; }
+                        LeaderRow { label: "hardware counts"; value: CompState.mouse-counts; value-width: 160px; }
+                    }
+                    HorizontalLayout {
+                        padding-top: 10px;
+                        spacing: 6px;
+                        alignment: start;
+                        LabelText {
+                            text: "DPI check: move in one straight line, then distance moved";
+                            vertical-alignment: center;
+                        }
+                        TextBox {
+                            width: 64px;
+                            horizontal-stretch: 0;
+                            text <=> CompState.dpi-distance;
+                            label: "Distance moved in centimeters";
+                            accepted => { CompState.compute-dpi(); }
+                        }
+                        LabelText { text: "cm"; vertical-alignment: center; }
+                        Rectangle { width: 4px; }
+                        SecondaryButton {
+                            text: "compute DPI";
+                            clicked => { CompState.compute-dpi(); }
+                        }
+                    }
+                    if CompState.dpi-result != "": VerticalLayout {
+                        padding-top: 6px;
+                        ValueText { text: CompState.dpi-result; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        MicroText {
+                            max-width: 720px;
+                            text: "Raw input counts come straight from the device, unaffected by Windows pointer speed. The polling rate readout needs continuous motion to be meaningful.";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            Section {
+                header: "KEYBOARD AND DISPLAY";
+                VerticalLayout {
+                    spacing: 0px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        LabelText { text: "key timing"; vertical-alignment: center; }
+                        FocusScope {
+                            width: 220px;
+                            capture-key-pressed(event) => {
+                                CompState.test-key-down();
+                                reject
+                            }
+                            TextBox {
+                                width: 220px;
+                                horizontal-stretch: 0;
+                                text <=> CompState.key-test-text;
+                                placeholder: "type or hold a key";
+                                label: "Key timing input";
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        ValueText { text: CompState.key-interval-result; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        padding-top: 10px;
+                        max-width: 560px;
+                        LeaderRow { label: "display scale"; value: CompState.display-scale-text; value-width: 180px; }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        MicroText {
+                            max-width: 720px;
+                            text: "Key timing is OS-visible timing between key-down events; the true switch latency underneath is below what any software can measure.";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            Section {
+                header: "THERMALS";
+                VerticalLayout {
+                    spacing: 0px;
+                    VerticalLayout {
+                        max-width: 560px;
+                        LeaderRow { label: "CPU"; value: CompState.cpu-thermal-text; value-width: 180px; }
+                        LeaderRow { label: "GPU"; value: CompState.gpu-thermal-text; value-width: 180px; }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        MicroText {
+                            max-width: 720px;
+                            text: "GPU temperature is read from NVIDIA NVML with no administrator prompt. CPU package temperature and non-NVIDIA GPU sensors are not read in this build.";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,30 +1,229 @@
-// Placeholder for Views/SetupWizardWindow as an overlay: its agent replaces this file. Keep the names
-// `SetupWizardDialog` (state) and `SetupWizardDialogView` (the view): ui/shell/dialog-layer.slint shows the view
-// for the key "setup-wizard", and src/dialogs.rs opens it with `dialogs::show("setup-wizard", ...)`.
-// Answers: -1 (closed).
+// Views/SetupWizardWindow as an overlay (first-run setup): detect, show the findings, one consent to
+// run every fix that can be automated, the BIOS walkthrough for the firmware-only case, the restart
+// with automatic resume, and the personal choices. src/pages/settings/wizard.rs runs it; it starts
+// itself when it opens (`opened`), so `dialogs::show("setup-wizard", ...)` is all a caller does.
+// Answers: 0 finished (Get started), -1 closed (first run stays incomplete; it opens again).
 import { Theme } from "../components/theme.slint";
-import { GhostButton } from "../components/buttons.slint";
-import { ProseText } from "../components/text.slint";
+import { PrimaryButton, SecondaryButton } from "../components/buttons.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, MicroText, ValueText, StatusItem, Badge } from "../components/text.slint";
+import { Section, Callout, GlassPanel } from "../components/glass.slint";
+import { CheckBox, TextBox } from "../components/inputs.slint";
+import { AsciiSpinner } from "../components/feedback.slint";
+import { ScrollView } from "../components/lists.slint";
+import { StatusState } from "../shell/state.slint";
 import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
 
+// One environment check: its bracket tag, its name, and the tag's colour (0 muted, 1 ok, 2 warn, 3 fail).
+export struct WizardCheck {
+    tag: string,
+    name: string,
+    kind: int,
+}
+
 export global SetupWizardDialog {
-    in-out property <string> note;
+    in property <bool> detecting: true;
+    in property <string> headline: "Setting things up…";
+    in property <bool> show-fix-all;
+    in property <string> fix-summary;
+    in property <bool> fixing;
+    in property <[string]> fix-log;
+    in property <bool> restart-needed;
+    in property <string> restart-status;
+    in property <bool> firmware-guide;
+    in property <[WizardCheck]> checks;
+    in-out property <bool> start-with-windows: true;
+    in-out property <string> player-ign;
+    in-out property <string> discord-app-id;
+    // The view is on screen: detection starts.
+    callback opened();
+    callback fix-everything();
+    callback restart-now();
+    callback finish();
 }
 
 export component SetupWizardDialogView inherits DialogFrame {
-    Text {
-        text: "Setup";
-        font-family: Theme.font-body;
-        font-size: Theme.size-title;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
+    kicker: "FIRST RUN";
+    card-width: 760px;
+    init => { SetupWizardDialog.opened(); }
+
+    function ink(kind: int) -> color {
+        if (kind == 1) { return Theme.ok; }
+        if (kind == 2) { return Theme.warn; }
+        if (kind == 3) { return Theme.fail; }
+        Theme.text-muted
     }
-    Rectangle { height: 10px; }
-    ProseText { text: "coming in the port"; }
-    HorizontalLayout {
-        padding-top: 18px;
-        alignment: end;
-        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                PageTitle { text: "Welcome to Optima"; }
+                PageSubtitle { text: SetupWizardDialog.headline; }
+            }
+            if SetupWizardDialog.detecting: HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                padding-right: 4px;
+                VerticalLayout {
+                    alignment: center;
+                    AsciiSpinner { }
+                }
+                MicroText { text: "detecting"; vertical-alignment: center; }
+            }
+        }
+
+        ScrollView {
+            preferred-height: 540px;
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-right: 8px;
+                spacing: Theme.section-gap;
+                Section {
+                    header: "DETECTION";
+                    for row in StatusState.rows: StatusItem {
+                        label: row.label;
+                        value: row.value;
+                        kind: root.ink(row.kind);
+                    }
+                }
+
+                if SetupWizardDialog.show-fix-all: Section {
+                    header: "FIX EVERYTHING";
+                    ProseText { text: SetupWizardDialog.fix-summary; max-width: 640px; }
+                    HorizontalLayout {
+                        padding-top: 12px;
+                        alignment: start;
+                        spacing: 12px;
+                        PrimaryButton {
+                            text: "Fix everything";
+                            enabled: !SetupWizardDialog.fixing;
+                            clicked => { SetupWizardDialog.fix-everything(); }
+                        }
+                        if SetupWizardDialog.fixing: VerticalLayout {
+                            alignment: center;
+                            AsciiSpinner { }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 10px;
+                        for line in SetupWizardDialog.fix-log: LabelText {
+                            text: line;
+                            wrap: word-wrap;
+                            overflow: clip;
+                        }
+                    }
+                }
+
+                if SetupWizardDialog.restart-needed: Callout {
+                    edge: Theme.warn;
+                    ProseText {
+                        max-width: 640px;
+                        text: "Windows needs one restart to finish enabling the virtualization features. Optima reopens this setup afterwards by itself.";
+                    }
+                    HorizontalLayout {
+                        padding-top: 10px;
+                        alignment: start;
+                        spacing: 12px;
+                        SecondaryButton {
+                            text: "Restart now";
+                            clicked => { SetupWizardDialog.restart-now(); }
+                        }
+                        MicroText { text: SetupWizardDialog.restart-status; vertical-alignment: center; }
+                    }
+                }
+
+                if SetupWizardDialog.firmware-guide: Callout {
+                    edge: Theme.fail;
+                    Text {
+                        text: "CPU virtualization is disabled in your BIOS/UEFI";
+                        font-family: Theme.font-body;
+                        font-size: Theme.size-body;
+                        font-weight: 600;
+                        color: Theme.fail;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { height: 6px; }
+                    ProseText {
+                        max-width: 640px;
+                        text: "No software can change this setting; it takes one visit to your BIOS: restart the PC and tap the setup key while it boots (usually Del or F2, sometimes F10 or Esc), find the CPU or Advanced section, enable Intel VT-x or AMD SVM, then save and exit. Optima will pick it up from there.";
+                    }
+                }
+
+                Section {
+                    header: "ENVIRONMENT CHECKS";
+                    for check in SetupWizardDialog.checks: HorizontalLayout {
+                        padding-top: 3px;
+                        padding-bottom: 3px;
+                        spacing: 12px;
+                        alignment: start;
+                        Badge {
+                            text: check.tag;
+                            kind: root.ink(check.kind);
+                            min-width: 52px;
+                        }
+                        ValueText { text: check.name; vertical-alignment: center; }
+                    }
+                }
+
+                Section {
+                    header: "MAKE IT YOURS";
+                    CheckBox {
+                        text: "start the Optima Watchdog with Windows (minimized to the tray)";
+                        checked <=> SetupWizardDialog.start-with-windows;
+                    }
+                    Rectangle { height: 10px; }
+                    HorizontalLayout {
+                        alignment: start;
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        LabelText { width: 150px; text: "in-game name"; vertical-alignment: center; }
+                        TextBox {
+                            width: 240px;
+                            label: "in-game name";
+                            text <=> SetupWizardDialog.player-ign;
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        LabelText { width: 150px; text: "Discord app id"; vertical-alignment: center; }
+                        TextBox {
+                            width: 240px;
+                            label: "Discord app id";
+                            text <=> SetupWizardDialog.discord-app-id;
+                        }
+                    }
+                    Rectangle { height: 8px; }
+                    MicroText {
+                        max-width: 640px;
+                        text: "Both fields are optional and can be set later in Settings. Three profiles are ready: Default, Balanced and Competitive. Whether the game runs on the virtual display is on the Display page.";
+                        wrap: word-wrap;
+                        overflow: clip;
+                    }
+                }
+            }
+        }
+
+        GlassPanel {
+            pad-left: 18px;
+            pad-right: 18px;
+            pad-top: 12px;
+            pad-bottom: 12px;
+            HorizontalLayout {
+                MicroText {
+                    text: "Everything here can be changed later from Settings.";
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                PrimaryButton {
+                    text: "Get started";
+                    min-width: 190px;
+                    clicked => { SetupWizardDialog.finish(); }
+                }
+            }
+        }
     }
 }

@@ -1,28 +1,385 @@
-// Placeholder for Views/PlayView.xaml: the page's agent replaces this file, keeping the names
-// `PlayState` and `PlayPage` (the contract is at the top of src/pages/mod.rs).
-import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
+// Views/PlayView.xaml: the session page. The launch steps moved along by the session's progress,
+// the elapsed clock, PLAY and the way out of a session, the crash notice, the last session's
+// numbers, what it went without and why it failed. HOME's LAUNCH card reads the same state.
+// src/pages/play.rs owns it.
+import { Theme, Motion } from "../components/theme.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, MetricText, MicroText, Badge } from "../components/text.slint";
+import { Section, Callout } from "../components/glass.slint";
 import { ScrollView } from "../components/lists.slint";
+import { PrimaryButton, SecondaryButton, DangerButton, GhostButton } from "../components/buttons.slint";
+import { Expander } from "../components/inputs.slint";
+import { TrackBar } from "../components/feedback.slint";
+import { SelectableText } from "../components/text.slint";
+import { Icon, Icons } from "../components/icons.slint";
+
+// One launch step. state: 0 to come, 1 running, 2 done, 3 skipped (looks like one to come), 4 failed.
+export struct StepRow {
+    title: string,
+    detail: string,
+    state: int,
+}
+
+// A profile as a chip on HOME's LAUNCH card.
+export struct ProfileChip {
+    name: string,
+    selected: bool,
+}
+
+// Something the last session went without (LaunchWarning).
+export struct NoticeRow {
+    title: string,
+    detail: string,
+    code: string,
+}
 
 export global PlayState {
     // On screen: the page is open and the window is showing (src/pages/play.rs sets it).
     in property <bool> on-screen;
+    // DEBUG sets it while its driver latency scan runs: that scan holds the elevated helper and a
+    // kernel trace, and a launch then would start the game under the trace.
+    in-out property <bool> latency-scanning;
+
+    in property <[ProfileChip]> profiles;
+    in property <string> selected-name;
+    in property <string> summary;
+
+    in property <bool> active;
+    in property <string> play-text: "Play Critical Ops";
+    in property <string> phase-text;
+    in property <float> progress;
+    in property <string> elapsed-text: "00:00:00";
+    in property <[StepRow]> steps: [
+        { title: "Launcher resolved", detail: "checking the install", state: 0 },
+        { title: "Profile applied", detail: "power plan, priority, throttling", state: 0 },
+        { title: "Virtual display", detail: "on before the game starts", state: 0 },
+        { title: "Game running", detail: "waiting for the game window", state: 0 },
+        { title: "Restore on exit", detail: "pending", state: 0 },
+    ];
+    in property <string> kill-status;
+
+    in property <bool> crash-visible;
+    in property <string> crash-name;
+    in property <string> crash-time;
+    in property <string> crash-text;
+
+    in property <bool> has-last;
+    in property <string> last-duration;
+    in property <string> last-avg;
+    in property <string> last-low;
+    in property <string> last-low01;
+    in property <string> last-p99;
+    in property <bool> last-has-data;
+
+    in property <[NoticeRow]> warnings;
+
+    in property <bool> has-error;
+    in property <string> error-title;
+    in property <string> error-explanation;
+    in property <[string]> error-fixes;
+    in property <string> error-code;
+    in property <string> error-details;
+
+    out property <bool> can-play: !root.active && !root.latency-scanning;
+
+    callback play();
+    callback cancel();
+    callback kill-game();
+    callback open-guide();
+    callback select-profile(string);
+    callback dismiss-crash();
+}
+
+// StepRow's template: the state's icon, the title and the step's own line.
+component StepLine inherits HorizontalLayout {
+    in property <StepRow> step;
+    height: 17px;
+    Rectangle {
+        width: 24px;
+        Icon {
+            x: 0;
+            size: 15px;
+            thickness: 2;
+            symbol: root.step.state == 2 ? Icons.check : root.step.state == 1 ? Icons.dot : root.step.state == 4 ? Icons.close : Icons.circle;
+            color: root.step.state == 2 ? Theme.ok : root.step.state == 1 ? Theme.accent : root.step.state == 4 ? Theme.fail : Theme.hairline-strong;
+        }
+    }
+    Text {
+        text: root.step.title;
+        font-family: Theme.font-body;
+        font-size: Theme.size-body;
+        color: root.step.state == 2 ? Theme.text : root.step.state == 1 ? Theme.accent : root.step.state == 4 ? Theme.fail : Theme.text-muted;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    Rectangle { width: 16px; }
+    MicroText {
+        text: root.step.detail;
+        max-width: 360px;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+    }
+}
+
+// A Tile of LAST SESSION: a label and a number.
+component Tile inherits Callout {
+    in property <string> label;
+    in property <string> value;
+    compact: true;
+    horizontal-stretch: 1;
+    LabelText { text: root.label; }
+    MetricText { text: root.value; font-size: 22px; }
 }
 
 export component PlayPage inherits ScrollView {
-    VerticalLayout {
+    property <int> live: root.live-index();
+    // The marker shows beside the step running now and travels down the list with the launch.
+    property <length> row-step: 25px;
+
+    pure function live-index() -> int {
+        if (PlayState.steps.length > 0 && PlayState.steps[0].state == 1) { return 0; }
+        if (PlayState.steps.length > 1 && PlayState.steps[1].state == 1) { return 1; }
+        if (PlayState.steps.length > 2 && PlayState.steps[2].state == 1) { return 2; }
+        if (PlayState.steps.length > 3 && PlayState.steps[3].state == 1) { return 3; }
+        if (PlayState.steps.length > 4 && PlayState.steps[4].state == 1) { return 4; }
+        return -1;
+    }
+
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Session"; }
-        PageSubtitle { text: "EVERYTHING IS RESTORED WHEN THE GAME EXITS"; }
-        Section {
-            header: "PLAY";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 1040px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+
+            HorizontalLayout {
+                padding-bottom: 2px;
+                PageTitle { text: "Session"; horizontal-stretch: 1; }
+                PageSubtitle {
+                    text: "EVERYTHING IS RESTORED WHEN THE GAME EXITS";
+                    vertical-alignment: bottom;
+                }
+                Rectangle { width: 4px; }
+            }
+
+            // A new crash bundle surfaces here, where a crash matters; dismissed, it stays away.
+            if PlayState.crash-visible: Callout {
+                edge: Theme.fail;
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            Badge { text: "CRASH SAVED"; kind: Theme.fail; y: (parent.height - self.height) / 2; }
+                            Text {
+                                text: PlayState.crash-name;
+                                font-size: Theme.size-title;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            Rectangle { width: 2px; }
+                            MicroText { text: PlayState.crash-time; vertical-alignment: bottom; }
+                        }
+                        ProseText { text: PlayState.crash-text; max-width: 720px; }
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        GhostButton { text: "dismiss"; clicked => { PlayState.dismiss-crash(); } }
+                    }
+                }
+            }
+
+            Section {
+                header: "LAUNCH STEPS";
+                tag: PlayState.selected-name;
+                HorizontalLayout {
+                    spacing: 24px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: start;
+                        Rectangle {
+                            height: 5 * root.row-step;
+                            VerticalLayout {
+                                spacing: root.row-step - 17px;
+                                alignment: start;
+                                for step in PlayState.steps: StepLine { step: step; }
+                            }
+                            marker := Rectangle {
+                                property <float> shown: root.live >= 0 ? 1 : 0;
+                                x: -10px;
+                                y: max(0, root.live) * root.row-step + 1px;
+                                animate y { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+                                width: 2px;
+                                height: 15px;
+                                background: Theme.accent;
+                                opacity: self.shown;
+                                animate opacity { duration: Motion.fast; }
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: 24px;
+                            padding-top: 4px;
+                            TrackBar { value: PlayState.progress; maximum: 1; }
+                        }
+                    }
+                    VerticalLayout {
+                        width: 300px;
+                        alignment: start;
+                        LabelText { text: "elapsed"; }
+                        // A live value: a box of its own size, so its tick does not lay the page out again.
+                        Rectangle {
+                            height: 34px;
+                            MetricText {
+                                x: 0;
+                                y: 2px;
+                                width: parent.width;
+                                text: PlayState.elapsed-text;
+                                color: PlayState.active ? Theme.accent : Theme.text-muted;
+                            }
+                        }
+                        Rectangle { height: 12px; }
+                        MicroText {
+                            text: "The window hides to the tray while the game runs and returns when the session ends. Pick the profile on Home.";
+                            wrap: word-wrap;
+                            overflow: clip;
+                        }
+                        Rectangle { height: 14px; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            PrimaryButton {
+                                text: PlayState.play-text;
+                                enabled: PlayState.can-play;
+                                clicked => { PlayState.play(); }
+                            }
+                            SecondaryButton {
+                                text: "Setup guide";
+                                tooltip: "Five-step walkthrough to get Critical Ops running on this PC, with a scan that checks every requirement";
+                                clicked => { PlayState.open-guide(); }
+                            }
+                        }
+                        Rectangle { height: 8px; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            if PlayState.active: SecondaryButton {
+                                text: "Cancel session";
+                                clicked => { PlayState.cancel(); }
+                            }
+                            DangerButton {
+                                text: "Terminate process";
+                                tooltip: "Instantly terminates the Critical Ops emulator process tree (Ctrl+Alt+K works anywhere)";
+                                clicked => { PlayState.kill-game(); }
+                            }
+                        }
+                        Rectangle { height: 8px; }
+                        if PlayState.kill-status != "": MicroText {
+                            text: PlayState.kill-status;
+                            color: Theme.warn;
+                            wrap: word-wrap;
+                            overflow: clip;
+                        }
+                    }
+                }
+            }
+
+            if PlayState.has-last: Section {
+                header: "LAST SESSION";
+                HorizontalLayout {
+                    spacing: 8px;
+                    Tile { label: "duration"; value: PlayState.last-duration; }
+                    Tile { label: "avg fps"; value: PlayState.last-avg; }
+                    Tile { label: "1% low"; value: PlayState.last-low; }
+                    Tile { label: "0.1% low"; value: PlayState.last-low01; }
+                    Tile { label: "p99 frametime"; value: PlayState.last-p99; }
+                }
+                if !PlayState.last-has-data: VerticalLayout {
+                    padding-top: 10px;
+                    ProseText {
+                        max-width: 700px;
+                        text: "FPS data needs frametime capture enabled in Settings, plus one approval of the administrator prompt.";
+                    }
+                }
+            }
+
+            // What the session went without: shown next to a successful session as well as a failed one.
+            if PlayState.warnings.length > 0: Section {
+                header: "NOTICES";
+                spacing: 8px;
+                for w in PlayState.warnings: Callout {
+                    edge: Theme.warn;
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Badge { text: "SKIPPED"; kind: Theme.warn; y: (parent.height - self.height) / 2; }
+                        Text {
+                            text: w.title;
+                            font-size: Theme.size-title;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    Rectangle { height: 8px; }
+                    ProseText { text: w.detail; max-width: 720px; }
+                    Rectangle { height: 10px; }
+                    MicroText { text: "code: " + w.code; }
+                }
+            }
+
+            if PlayState.has-error: Section {
+                header: "ERROR";
+                Callout {
+                    edge: Theme.fail;
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Badge { text: "FAILED"; kind: Theme.fail; y: (parent.height - self.height) / 2; }
+                        Text {
+                            text: PlayState.error-title;
+                            font-size: Theme.size-title;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    Rectangle { height: 8px; }
+                    ProseText { text: PlayState.error-explanation; max-width: 720px; }
+                    Rectangle { height: 8px; }
+                    for fix in PlayState.error-fixes: HorizontalLayout {
+                        padding-top: 2px;
+                        padding-bottom: 2px;
+                        Rectangle { width: 2px; background: Theme.warn; }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            padding-top: 2px;
+                            padding-bottom: 2px;
+                            ProseText { text: fix; color: Theme.warn; max-width: 680px; }
+                        }
+                    }
+                    Rectangle { height: 10px; }
+                    MicroText { text: "code: " + PlayState.error-code; }
+                    if PlayState.error-details != "": VerticalLayout {
+                        padding-top: 8px;
+                        Expander {
+                            header: "developer details";
+                            details := ScrollView {
+                                height: min(220px, dev.preferred-height);
+                                dev := SelectableText { text: PlayState.error-details; }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

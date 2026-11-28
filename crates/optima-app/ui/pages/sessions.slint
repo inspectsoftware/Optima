@@ -1,28 +1,639 @@
-// Placeholder for Views/SessionsView.xaml: the page's agent replaces this file, keeping the names
-// `SessionsState` and `SessionsPage` (the contract is at the top of src/pages/mod.rs).
+// Views/SessionsView.xaml: history and trends of every recorded session, WHAT HELPS boost
+// comparison, match history with add/edit/delete, per-session detail drill-down, guided A/B
+// benchmark and benchmark comparison. src/pages/sessions.rs fills SessionsState.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
-import { ScrollView } from "../components/lists.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, ValueText, MicroText, BodyText, InfoRow, TableRow } from "../components/text.slint";
+import { Section, GlassPanel } from "../components/glass.slint";
+import { ScrollView, ListRow } from "../components/lists.slint";
+import { GhostButton, PrimaryButton, SecondaryButton } from "../components/buttons.slint";
+import { TextBox, ComboBox } from "../components/inputs.slint";
+import { AsciiBar } from "../components/feedback.slint";
+import { Sparkline } from "../components/charts.slint";
+import { SectionHead } from "page-parts.slint";
+
+export struct SessionProfileTrendRow {
+    name: string,
+    average-fps: float,
+    bar-maximum: float,
+    average-text: string,
+    count-text: string,
+}
+
+export struct SessionBoostEffectRow {
+    name: string,
+    count-text: string,
+    low-text: string,
+    average-text: string,
+}
+
+export struct SessionHistoryRow {
+    started: string,
+    profile: string,
+    kind: string,
+    duration: string,
+    avg-fps: string,
+    one-percent-low: string,
+    p99: string,
+    network: string,
+    config-tag: string,
+}
+
+export struct SessionMatchRow {
+    started: string,
+    mode-tag: string,
+    result-text: string,
+    is-win: bool,
+    kda: string,
+    map: string,
+    source-tag: string,
+}
+
+export struct SessionInfoRow {
+    label: string,
+    value: string,
+}
 
 export global SessionsState {
-    // On screen: the page is open and the window is showing (src/pages/sessions.rs sets it).
-    in property <bool> on-screen;
+    in property <bool> has-weekly;
+    in property <string> weekly-headline;
+    in property <string> weekly-details;
+    in property <string> status-message;
+    callback export-csv();
+    callback export-pdf();
+
+    in property <bool> has-trend;
+    in property <[float]> trend-values;
+    in property <string> trend-legend: "no completed sessions with fps data yet";
+    in property <[SessionProfileTrendRow]> profile-trends;
+
+    in property <bool> has-boost-records;
+    in property <[SessionBoostEffectRow]> boost-effects;
+
+    in property <[SessionHistoryRow]> rows;
+    in property <int> selected-row: -1;
+    in property <bool> can-refresh: true;
+    in property <string> stats-refresh-status;
+    in property <bool> stats-refresh-ok;
+    callback reload();
+    callback refresh-stats();
+    callback select-row(int);
+
+    in property <string> matches-summary;
+    in property <[SessionMatchRow]> matches;
+    in property <string> matches-refresh-status;
+    in property <bool> matches-refresh-ok;
+    in-out property <int> add-mode-index: 0;
+    in-out property <int> add-result-index: 0;
+    in-out property <string> add-kills;
+    in-out property <string> add-deaths;
+    in-out property <string> add-assists;
+    in-out property <string> add-map;
+    in property <string> match-form-label: "add match";
+    callback refresh-matches();
+    callback edit-match(int);
+    callback delete-match(int);
+    callback save-match-form();
+
+    in property <bool> has-detail;
+    in property <[SessionInfoRow]> detail-rows;
+    in property <string> detail-tweaks;
+    in property <[float]> detail-values;
+    in property <string> detail-sparkline-legend;
+
+    in property <[string]> profile-names;
+
+    // Guided A/B benchmark
+    in-out property <int> guided-profile-a: -1;
+    in-out property <int> guided-profile-b: -1;
+    in-out property <int> guided-runs-index: 0;
+    in property <bool> guided-plan-active;
+    in property <bool> guided-can-run-next;
+    in property <string> guided-progress;
+    in property <string> guided-status;
+    in property <[string]> guided-run-log;
+    in property <bool> guided-has-result;
+    in property <string> guided-res-profile-a;
+    in property <string> guided-res-profile-b;
+    in property <string> guided-res-mean-a;
+    in property <string> guided-res-mean-b;
+    in property <string> guided-res-runs-a;
+    in property <string> guided-res-runs-b;
+    in property <string> guided-res-verdict;
+    in property <bool> guided-res-meaningful;
+    in property <string> guided-res-pooled;
+    callback guided-start-plan();
+    callback guided-run-next();
+    callback guided-cancel-plan();
+
+    // Benchmark comparison
+    in-out property <int> compare-profile-a: -1;
+    in-out property <int> compare-profile-b: -1;
+    in property <bool> has-comparison;
+    in property <string> cmp-profile-a;
+    in property <string> cmp-profile-b;
+    in property <string> cmp-avg-a;
+    in property <string> cmp-avg-b;
+    in property <string> cmp-low-a;
+    in property <string> cmp-low-b;
+    in property <string> cmp-verdict;
+    in property <bool> cmp-meaningful;
+    callback compare();
+}
+
+component TableHead inherits Text {
+    font-family: Theme.font-body;
+    font-size: Theme.size-micro;
+    font-weight: 600;
+    color: Theme.text-muted;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component CellText inherits Text {
+    in property <bool> dim;
+    font-family: Theme.font-mono;
+    font-size: Theme.size-value;
+    color: root.dim ? Theme.text-muted : Theme.text;
+    vertical-alignment: center;
+    overflow: elide;
 }
 
 export component SessionsPage inherits ScrollView {
-    VerticalLayout {
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Sessions"; }
-        PageSubtitle { text: "History and trends of every recorded session · FPS over time · benchmark comparison"; }
-        Section {
-            header: "SESSIONS";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 1020px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+
+            VerticalLayout {
+                PageTitle { text: "Sessions"; }
+                PageSubtitle { text: "History and trends of every recorded session · FPS over time · benchmark comparison"; }
+            }
+
+            // THIS WEEK
+            GlassPanel {
+                pad-left: 18px;
+                VerticalLayout {
+                    spacing: 10px;
+                    SectionHead {
+                        header: "THIS WEEK";
+                        GhostButton { text: "export csv"; clicked => { SessionsState.export-csv(); } }
+                        GhostButton { text: "export pdf"; clicked => { SessionsState.export-pdf(); } }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        if SessionsState.has-weekly: ValueText { text: SessionsState.weekly-headline; wrap: word-wrap; }
+                        if SessionsState.has-weekly: MicroText { text: SessionsState.weekly-details; color: Theme.text-muted; wrap: word-wrap; }
+                        if !SessionsState.has-weekly: MicroText {
+                            text: "No sessions in the last seven days. Play a session and this card fills in.";
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                        if SessionsState.status-message != "": VerticalLayout {
+                            padding-top: 2px;
+                            MicroText { text: SessionsState.status-message; color: Theme.ok; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+
+            // TRENDS
+            Section {
+                header: "TRENDS";
+                VerticalLayout {
+                    spacing: 0px;
+                    if SessionsState.has-trend: Sparkline {
+                        height: 64px;
+                        values: SessionsState.trend-values;
+                    }
+                    VerticalLayout {
+                        padding-top: 4px;
+                        MicroText { text: SessionsState.trend-legend; wrap: word-wrap; }
+                    }
+                    if SessionsState.profile-trends.length > 0: VerticalLayout {
+                        padding-top: 12px;
+                        spacing: 6px;
+                        for row in SessionsState.profile-trends: HorizontalLayout {
+                            spacing: 0px;
+                            LabelText { width: 200px; text: row.name; vertical-alignment: center; overflow: elide; }
+                            AsciiBar {
+                                width: 140px;
+                                value: row.average-fps;
+                                maximum: max(1, row.bar-maximum);
+                            }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                width: 110px;
+                                ValueText { text: row.average-text; vertical-alignment: center; }
+                            }
+                            MicroText { width: 110px; text: row.count-text; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+
+            // WHAT HELPS
+            Section {
+                header: "WHAT HELPS";
+                VerticalLayout {
+                    spacing: 8px;
+                    MicroText {
+                        text: "Median fps of your sessions longer than 3 minutes with each boost working, against those with it off. Other things change between sessions too, so this is a hint, not a proof.";
+                        wrap: word-wrap;
+                    }
+                    if !SessionsState.has-boost-records: MicroText {
+                        text: "No session has a Boost record yet. Sessions saved before this update are left out; play a few and this fills in.";
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    if SessionsState.has-boost-records: VerticalLayout {
+                        spacing: 6px;
+                        for row in SessionsState.boost-effects: HorizontalLayout {
+                            spacing: 0px;
+                            LabelText { width: 200px; text: row.name; vertical-alignment: center; overflow: elide; }
+                            MicroText { width: 110px; text: row.count-text; vertical-alignment: center; }
+                            ValueText { text: row.low-text; vertical-alignment: center; }
+                            if row.average-text != "": HorizontalLayout {
+                                padding-left: 16px;
+                                MicroText { text: row.average-text; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // HISTORY
+            GlassPanel {
+                pad-left: 18px;
+                VerticalLayout {
+                    spacing: 10px;
+                    SectionHead {
+                        header: "HISTORY";
+                        GhostButton { text: "refresh"; tooltip: "Re-read the history from the local database"; clicked => { SessionsState.reload(); } }
+                        GhostButton {
+                            text: "refresh stats";
+                            enabled: SessionsState.can-refresh;
+                            tooltip: "Re-query the stats API for the selected session, until it reports the match";
+                            clicked => { SessionsState.refresh-stats(); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 2px;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            padding-bottom: 2px;
+                            TableHead { width: 92px; text: "started"; }
+                            TableHead { width: 150px; text: "profile"; }
+                            TableHead { width: 84px; text: "kind"; }
+                            TableHead { width: 78px; text: "duration"; }
+                            TableHead { width: 66px; text: "avg"; }
+                            TableHead { width: 66px; text: "1% low"; }
+                            TableHead { width: 78px; text: "p99"; }
+                            TableHead { width: 170px; text: "network"; }
+                            TableHead { horizontal-stretch: 1; text: "config"; }
+                        }
+                        if SessionsState.rows.length > 0: ScrollView {
+                            max-height: 360px;
+                            preferred-height: min(360px, SessionsState.rows.length * 32px);
+                            VerticalLayout {
+                                spacing: 0px;
+                                for row[idx] in SessionsState.rows: ListRow {
+                                    selected: idx == SessionsState.selected-row;
+                                    clicked => { SessionsState.select-row(idx); }
+                                    HorizontalLayout {
+                                        CellText { width: 92px; text: row.started; dim: true; }
+                                        CellText { width: 150px; text: row.profile; }
+                                        CellText { width: 84px; text: row.kind; dim: true; }
+                                        CellText { width: 78px; text: row.duration; }
+                                        CellText { width: 66px; text: row.avg-fps; }
+                                        CellText { width: 66px; text: row.one-percent-low; }
+                                        CellText { width: 78px; text: row.p99; }
+                                        CellText { width: 170px; text: row.network; dim: true; }
+                                        CellText { horizontal-stretch: 1; text: row.config-tag; color: Theme.warn; }
+                                    }
+                                }
+                            }
+                        }
+                        if SessionsState.stats-refresh-status != "": VerticalLayout {
+                            padding-top: 6px;
+                            MicroText {
+                                max-width: 760px;
+                                text: SessionsState.stats-refresh-status;
+                                color: SessionsState.stats-refresh-ok ? Theme.ok : Theme.warn;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if SessionsState.rows.length == 0: VerticalLayout {
+                            padding-top: 6px;
+                            LabelText { text: "no sessions recorded yet · play a round first"; }
+                        }
+                    }
+                }
+            }
+
+            // MATCHES
+            GlassPanel {
+                pad-left: 18px;
+                VerticalLayout {
+                    spacing: 10px;
+                    SectionHead {
+                        header: "MATCHES";
+                        if SessionsState.matches-summary != "": MicroText {
+                            text: SessionsState.matches-summary;
+                            vertical-alignment: center;
+                        }
+                        GhostButton {
+                            text: "refresh matches";
+                            enabled: SessionsState.can-refresh;
+                            tooltip: "Re-query the stats API for the recent sessions, until it reports their matches";
+                            clicked => { SessionsState.refresh-matches(); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 0px;
+                        ProseText {
+                            max-width: 760px;
+                            text: "Matches are recorded automatically from your public profile when a session contains exactly one decided match (set your in-game name in Settings). Anything else can be added or corrected by hand; every row stays editable.";
+                        }
+                        Rectangle { height: 8px; }
+                        for row[idx] in SessionsState.matches: TableRow {
+                            HorizontalLayout {
+                                CellText { width: 92px; text: row.started; dim: true; }
+                                CellText { width: 92px; text: row.mode-tag; dim: true; }
+                                CellText {
+                                    width: 64px;
+                                    text: row.result-text;
+                                    font-size: Theme.size-label;
+                                    color: row.is-win ? Theme.ok : Theme.fail;
+                                }
+                                CellText { width: 96px; text: row.kda; }
+                                CellText { width: 130px; text: row.map; dim: true; }
+                                CellText { width: 86px; text: row.source-tag; font-size: Theme.size-micro; dim: true; }
+                                HorizontalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: end;
+                                    spacing: 4px;
+                                    GhostButton { text: "edit"; clicked => { SessionsState.edit-match(idx); } }
+                                    GhostButton { text: "delete"; clicked => { SessionsState.delete-match(idx); } }
+                                }
+                            }
+                        }
+                        if SessionsState.matches-refresh-status != "": VerticalLayout {
+                            padding-top: 6px;
+                            MicroText {
+                                max-width: 760px;
+                                text: SessionsState.matches-refresh-status;
+                                color: SessionsState.matches-refresh-ok ? Theme.ok : Theme.warn;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if SessionsState.matches.length == 0: VerticalLayout {
+                            padding-top: 4px;
+                            LabelText { text: "no matches recorded yet"; }
+                        }
+                        HorizontalLayout {
+                            padding-top: 12px;
+                            spacing: 6px;
+                            alignment: start;
+                            ComboBox {
+                                width: 104px;
+                                model: ["ranked", "casual", "custom"];
+                                current-index <=> SessionsState.add-mode-index;
+                                label: "Match mode";
+                            }
+                            ComboBox {
+                                width: 84px;
+                                model: ["win", "loss"];
+                                current-index <=> SessionsState.add-result-index;
+                                label: "Match result";
+                            }
+                            TextBox {
+                                width: 60px;
+                                horizontal-stretch: 0;
+                                text <=> SessionsState.add-kills;
+                                placeholder: "K";
+                                label: "Kills";
+                            }
+                            LabelText { text: "/"; vertical-alignment: center; }
+                            TextBox {
+                                width: 60px;
+                                horizontal-stretch: 0;
+                                text <=> SessionsState.add-deaths;
+                                placeholder: "D";
+                                label: "Deaths";
+                            }
+                            LabelText { text: "/"; vertical-alignment: center; }
+                            TextBox {
+                                width: 60px;
+                                horizontal-stretch: 0;
+                                text <=> SessionsState.add-assists;
+                                placeholder: "A";
+                                label: "Assists";
+                            }
+                            TextBox {
+                                width: 124px;
+                                horizontal-stretch: 0;
+                                text <=> SessionsState.add-map;
+                                placeholder: "map (optional)";
+                                label: "Map";
+                            }
+                            SecondaryButton {
+                                text: SessionsState.match-form-label;
+                                clicked => { SessionsState.save-match-form(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // DETAIL
+            if SessionsState.has-detail: Section {
+                header: "DETAIL";
+                VerticalLayout {
+                    spacing: 0px;
+                    VerticalLayout {
+                        max-width: 560px;
+                        for row in SessionsState.detail-rows: InfoRow {
+                            label: row.label;
+                            value: row.value;
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        MicroText { text: SessionsState.detail-tweaks; wrap: word-wrap; }
+                    }
+                    if SessionsState.detail-sparkline-legend != "": VerticalLayout {
+                        padding-top: 12px;
+                        spacing: 4px;
+                        Sparkline {
+                            height: 96px;
+                            values: SessionsState.detail-values;
+                        }
+                        MicroText { text: SessionsState.detail-sparkline-legend; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            // GUIDED BENCHMARK
+            Section {
+                header: "GUIDED BENCHMARK";
+                VerticalLayout {
+                    spacing: 0px;
+                    ProseText {
+                        max-width: 720px;
+                        text: "Compares two profiles over alternating real sessions. Each run launches the game and counts when you quit it; tweak or profile changes mid-plan abort the comparison. The verdict uses each run's average FPS as one observation, which is the honest unit for run-to-run noise.";
+                    }
+                    HorizontalLayout {
+                        padding-top: 10px;
+                        spacing: 8px;
+                        alignment: start;
+                        ComboBox {
+                            width: 180px;
+                            model: SessionsState.profile-names;
+                            current-index <=> SessionsState.guided-profile-a;
+                            enabled: !SessionsState.guided-plan-active;
+                            label: "Profile A";
+                        }
+                        LabelText { text: "vs"; vertical-alignment: center; }
+                        ComboBox {
+                            width: 180px;
+                            model: SessionsState.profile-names;
+                            current-index <=> SessionsState.guided-profile-b;
+                            enabled: !SessionsState.guided-plan-active;
+                            label: "Profile B";
+                        }
+                        LabelText { text: "runs each"; vertical-alignment: center; }
+                        ComboBox {
+                            width: 80px;
+                            model: ["3", "5", "7"];
+                            current-index <=> SessionsState.guided-runs-index;
+                            enabled: !SessionsState.guided-plan-active;
+                            label: "Runs per profile";
+                        }
+                        SecondaryButton {
+                            text: "start plan";
+                            enabled: !SessionsState.guided-plan-active;
+                            clicked => { SessionsState.guided-start-plan(); }
+                        }
+                    }
+                    if SessionsState.guided-plan-active: VerticalLayout {
+                        padding-top: 12px;
+                        spacing: 8px;
+                        ValueText { text: SessionsState.guided-progress; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            PrimaryButton {
+                                text: "Start next run";
+                                enabled: SessionsState.guided-can-run-next;
+                                clicked => { SessionsState.guided-run-next(); }
+                            }
+                            GhostButton {
+                                text: "cancel plan";
+                                clicked => { SessionsState.guided-cancel-plan(); }
+                            }
+                        }
+                    }
+                    if SessionsState.guided-status != "": VerticalLayout {
+                        padding-top: 8px;
+                        MicroText { text: SessionsState.guided-status; wrap: word-wrap; }
+                    }
+                    if SessionsState.guided-run-log.length > 0: VerticalLayout {
+                        padding-top: 8px;
+                        spacing: 2px;
+                        for line in SessionsState.guided-run-log: MicroText { text: line; }
+                    }
+                    if SessionsState.guided-has-result: VerticalLayout {
+                        padding-top: 12px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Rectangle { width: 170px; }
+                            TableHead { width: 150px; text: SessionsState.guided-res-profile-a; }
+                            TableHead { width: 150px; text: SessionsState.guided-res-profile-b; }
+                        }
+                        HorizontalLayout {
+                            LabelText { width: 170px; text: "mean of run averages"; }
+                            CellText { width: 150px; text: SessionsState.guided-res-mean-a; }
+                            CellText { width: 150px; text: SessionsState.guided-res-mean-b; }
+                        }
+                        HorizontalLayout {
+                            LabelText { width: 170px; text: "runs counted"; }
+                            CellText { width: 150px; text: SessionsState.guided-res-runs-a; }
+                            CellText { width: 150px; text: SessionsState.guided-res-runs-b; }
+                        }
+                        ProseText {
+                            max-width: 720px;
+                            text: SessionsState.guided-res-verdict;
+                            color: SessionsState.guided-res-meaningful ? Theme.ok : Theme.text-muted;
+                        }
+                        if SessionsState.guided-res-pooled != "": MicroText {
+                            max-width: 720px;
+                            text: "distribution view (pooled samples): " + SessionsState.guided-res-pooled;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            // BENCHMARK COMPARISON
+            Section {
+                header: "BENCHMARK COMPARISON";
+                VerticalLayout {
+                    spacing: 0px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        ComboBox {
+                            width: 200px;
+                            model: SessionsState.profile-names;
+                            current-index <=> SessionsState.compare-profile-a;
+                            label: "Compare profile A";
+                        }
+                        LabelText { text: "vs"; vertical-alignment: center; }
+                        ComboBox {
+                            width: 200px;
+                            model: SessionsState.profile-names;
+                            current-index <=> SessionsState.compare-profile-b;
+                            label: "Compare profile B";
+                        }
+                        SecondaryButton {
+                            text: "compare";
+                            clicked => { SessionsState.compare(); }
+                        }
+                    }
+                    if SessionsState.has-comparison: VerticalLayout {
+                        padding-top: 14px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Rectangle { width: 170px; }
+                            TableHead { width: 150px; text: SessionsState.cmp-profile-a; }
+                            TableHead { width: 150px; text: SessionsState.cmp-profile-b; }
+                        }
+                        HorizontalLayout {
+                            LabelText { width: 170px; text: "average fps"; }
+                            CellText { width: 150px; text: SessionsState.cmp-avg-a; }
+                            CellText { width: 150px; text: SessionsState.cmp-avg-b; }
+                        }
+                        HorizontalLayout {
+                            LabelText { width: 170px; text: "1% low"; }
+                            CellText { width: 150px; text: SessionsState.cmp-low-a; }
+                            CellText { width: 150px; text: SessionsState.cmp-low-b; }
+                        }
+                        ProseText {
+                            max-width: 720px;
+                            text: SessionsState.cmp-verdict;
+                            color: SessionsState.cmp-meaningful ? Theme.ok : Theme.text-muted;
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,0 +1,223 @@
+// Views/DebugTabs/IssuesTab.xaml: what is wrong right now, each card with what it means, how to put
+// it right and its evidence; the repairs that ran; the issues the player said not to raise.
+import { Theme } from "../../components/theme.slint";
+import { GlassPanel, Callout, Section } from "../../components/glass.slint";
+import { SecondaryButton, GhostButton } from "../../components/buttons.slint";
+import { ComboBox, Expander } from "../../components/inputs.slint";
+import { ScrollView } from "../../components/lists.slint";
+import { AsciiSpinner } from "../../components/feedback.slint";
+import { Badge, LabelText, ValueText, MicroText, ProseText, SelectableText, TableRow } from "../../components/text.slint";
+import { DebugState, DebugIssue } from "state.slint";
+import { SectionHead, EdgeNote, CappedText } from "parts.slint";
+
+component IssueCard inherits Callout {
+    in property <DebugIssue> issue;
+    property <color> tint: root.issue.repaired ? Theme.ok : DebugState.level-color(root.issue.level);
+    edge: root.tint;
+
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: start;
+            Badge { text: root.issue.tag; kind: root.tint; }
+        }
+        Text {
+            text: root.issue.title;
+            font-family: Theme.font-body;
+            font-size: Theme.size-title;
+            color: Theme.text;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: start;
+            HorizontalLayout {
+                GhostButton {
+                    text: "copy report";
+                    tooltip: "The issue as redacted text that stands on its own: what to send when reporting it";
+                    clicked => { DebugState.copy-report(root.issue.key); }
+                }
+                GhostButton {
+                    text: "dismiss";
+                    tooltip: "Takes it off the list for now. It comes back if it happens again.";
+                    clicked => { DebugState.dismiss(root.issue.key); }
+                }
+                GhostButton {
+                    text: "ignore";
+                    tooltip: "Never raise this one again, in this run or a later one. Listed under IGNORED.";
+                    clicked => { DebugState.ignore(root.issue.key); }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-top: 6px;
+        alignment: start;
+        MicroText { text: root.issue.code; color: Theme.accent; }
+        MicroText { text: "  ·  " + root.issue.seen; color: Theme.text-muted; horizontal-stretch: 1; }
+    }
+
+    if root.issue.detail != "": VerticalLayout {
+        padding-top: 8px;
+        SelectableText { text: root.issue.detail; }
+    }
+
+    // What was done about it, or what it is waiting for.
+    if root.issue.repair-note != "": HorizontalLayout {
+        padding-top: 8px;
+        alignment: start;
+        EdgeNote {
+            edge: root.issue.repaired ? Theme.ok : Theme.text-muted;
+            if root.issue.repairing: VerticalLayout {
+                alignment: center;
+                AsciiSpinner { }
+            }
+            ProseText { text: root.issue.repair-note; max-width: 720px; }
+        }
+    }
+
+    // What can be done about it from here. Each button says what it changes before it does.
+    if root.issue.repairs.length > 0: HorizontalLayout {
+        padding-top: 8px;
+        alignment: start;
+        spacing: 8px;
+        for repair in root.issue.repairs: SecondaryButton {
+            text: repair.title;
+            tooltip: repair.tooltip;
+            clicked => { DebugState.run-repair(root.issue.key, repair.id, repair.title); }
+        }
+    }
+
+    // What the error guide says about it: the part that turns a failure into a next step.
+    if root.issue.has-guide: VerticalLayout {
+        padding-top: 10px;
+        spacing: 4px;
+        ProseText { text: root.issue.guide-what; max-width: 760px; }
+        ProseText { text: "Why: " + root.issue.guide-why; max-width: 760px; }
+        VerticalLayout {
+            padding-top: 8px;
+            spacing: 4px;
+            for fix in root.issue.guide-fixes: HorizontalLayout {
+                alignment: start;
+                EdgeNote {
+                    ProseText { text: fix; color: Theme.warn; max-width: 720px; }
+                }
+            }
+        }
+    }
+
+    if root.issue.evidence != "": VerticalLayout {
+        padding-top: 8px;
+        Expander {
+            header: "evidence";
+            VerticalLayout {
+                padding-top: 4px;
+                CappedText { text: root.issue.evidence; }
+            }
+        }
+    }
+}
+
+export component IssuesTab inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+
+        GlassPanel {
+            pad-left: 18px;
+            SectionHead {
+                header: "ISSUES";
+                MicroText { text: DebugState.issues-status; color: Theme.ok; vertical-alignment: center; }
+                if DebugState.scanning: VerticalLayout {
+                    alignment: center;
+                    AsciiSpinner { }
+                }
+                SecondaryButton {
+                    text: "scan now";
+                    tooltip: "Runs every check now. Optima also watches the log all the time and runs the quick checks at startup.";
+                    clicked => { DebugState.scan-now(); }
+                }
+            }
+
+            ValueText { text: DebugState.headline; }
+            Rectangle { height: 10px; }
+
+            // How far Optima goes on its own, next to the list it governs.
+            HorizontalLayout {
+                spacing: 8px;
+                max-width: 760px;
+                padding-bottom: 12px;
+                LabelText { text: "repair by itself"; vertical-alignment: center; }
+                ComboBox {
+                    width: 170px;
+                    model: DebugState.modes;
+                    current-index <=> DebugState.mode-index;
+                    label: "repair by itself";
+                    selected(i) => { DebugState.mode-chosen(i); }
+                }
+                MicroText {
+                    text: DebugState.mode-text;
+                    wrap: word-wrap;
+                    overflow: clip;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+            }
+            if !DebugState.has-issues: ProseText {
+                max-width: 720px;
+                text: "Optima reads its own log as it is written and runs quick checks in the background. Anything that goes wrong is listed here once, however often it happens, with what it means and how to put it right.";
+            }
+
+            VerticalLayout {
+                spacing: 8px;
+                for issue in DebugState.issues: IssueCard { issue: issue; }
+            }
+        }
+
+        // Everything that was run, by Optima or by hand: a program that repairs things by itself
+        // has to be able to say afterwards exactly what it did.
+        if DebugState.history.length > 0: Section {
+            header: "REPAIR HISTORY";
+            for row in DebugState.history: TableRow {
+                ValueText { text: row.when; color: Theme.text-muted; width: 130px; }
+                ValueText { text: row.who; color: Theme.text-muted; width: 150px; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        ValueText { text: row.what; }
+                        ValueText { text: "  ·  " + row.about; color: Theme.text-muted; horizontal-stretch: 1; }
+                        ValueText {
+                            text: row.outcome;
+                            width: 110px;
+                            horizontal-alignment: right;
+                            color: row.worked ? Theme.ok : Theme.warn;
+                        }
+                    }
+                    MicroText { text: row.summary; wrap: word-wrap; overflow: clip; }
+                }
+            }
+        }
+
+        if DebugState.ignored.length > 0: Section {
+            header: "IGNORED";
+            ProseText {
+                max-width: 720px;
+                text: "Issues you said not to raise again. They still happen and are still in the log; they are only kept off the list.";
+            }
+            Rectangle { height: 6px; }
+            for row in DebugState.ignored: TableRow {
+                ValueText { text: row.title; horizontal-stretch: 1; vertical-alignment: center; }
+                ValueText { text: "since " + row.since; color: Theme.text-muted; vertical-alignment: center; }
+                Rectangle { width: 4px; }
+                GhostButton {
+                    text: "stop ignoring";
+                    clicked => { DebugState.stop-ignoring(row.key); }
+                }
+            }
+        }
+    }
+}

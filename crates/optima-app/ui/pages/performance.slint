@@ -1,28 +1,428 @@
-// Placeholder for Views/PerformanceView.xaml: the page's agent replaces this file, keeping the names
-// `PerformanceState` and `PerformancePage` (the contract is at the top of src/pages/mod.rs).
+// Views/PerformanceView.xaml: live system load, the hardware inventory and virtualization facts,
+// network quality, the session tweaks, the Windows tweak catalog and profile editing.
+// src/pages/performance.rs fills PerformanceState.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
-import { ScrollView } from "../components/lists.slint";
+import { PageTitle, PageSubtitle, ProseText, LabelText, ValueText, MetricText, MicroText, BodyText, InfoRow, TableRow } from "../components/text.slint";
+import { Section, GlassPanel, Callout, TooltipCard } from "../components/glass.slint";
+import { ScrollView, ListRow } from "../components/lists.slint";
+import { GhostButton, PrimaryButton, SecondaryButton } from "../components/buttons.slint";
+import { CheckBox, TextBox, ComboBox, Expander } from "../components/inputs.slint";
+import { AsciiBar } from "../components/feedback.slint";
+import { Sparkline } from "../components/charts.slint";
+import { SectionHead, LeaderRow, DetailExpander } from "page-parts.slint";
+
+export struct PerfInfoRow { label: string, value: string }
+export struct PerfMonitorRow { device: string, name: string, mode: string }
+// One tweak; `category` is set on the first row of each category (its header goes above it).
+// status: 0 off, 1 on, 2 mixed.
+export struct PerfTweakRow {
+    category: string,
+    name: string,
+    changes: string,
+    benefit: string,
+    downside: string,
+    status: int,
+    admin: bool,
+    restart: bool,
+    moderate: bool,
+}
+export struct PerfProfileRow { name: string, description: string }
+export struct PerfExplanation { title: string, changes: string, benefit: string, downside: string, restart: bool, admin: bool }
 
 export global PerformanceState {
-    // On screen: the page is open and the window is showing (src/pages/performance.rs sets it).
     in property <bool> on-screen;
+
+    // SYSTEM LOAD (1 s ticks from the hardware monitor).
+    in property <float> cpu-percent;
+    in property <float> gpu-percent;
+    in property <float> ram-percent;
+    in property <string> cpu-text: "---";
+    in property <string> gpu-text: "---";
+    in property <string> ram-text: "---";
+    in property <string> gpu-temp-text;
+    in property <string> game-load-text;
+    in property <[float]> cpu-history;
+    in property <[float]> gpu-history;
+    in property <[float]> ram-history;
+
+    in property <[PerfInfoRow]> hardware-rows;
+    in property <[PerfInfoRow]> virtualization-rows;
+    in property <[PerfMonitorRow]> displays;
+    in property <string> network-status: "not measuring · starts with a game session";
+
+    in-out property <bool> session-game-bar-off;
+    in-out property <bool> session-fse-off;
+    callback session-game-bar-changed(bool);
+    callback session-fse-changed(bool);
+
+    in property <[PerfTweakRow]> tweaks;
+    in property <string> tweaks-status;
+    in property <bool> tweaks-busy;
+    callback toggle-tweak(int);
+    callback disable-all-tweaks();
+    callback reload-tweaks();
+    callback refresh-system();
+
+    in property <[PerfProfileRow]> profiles;
+    in property <int> selected-profile: -1;
+    in property <[string]> power-plan-options;
+    in property <[string]> priority-options;
+    in-out property <string> edit-name;
+    in-out property <int> edit-power-plan;
+    in-out property <int> edit-priority;
+    in-out property <bool> edit-throttling;
+    in-out property <string> edit-cleanup;
+    in property <string> editor-status;
+    in property <[PerfExplanation]> explanations;
+    callback select-profile(int);
+    callback save-profile();
+    callback delete-profile();
+    callback export-profile();
+    callback import-profile();
+}
+
+// The Tile of a SYSTEM LOAD meter: label, the number, the bar and two minutes of trace.
+component LoadTile inherits Callout {
+    in property <string> label;
+    in property <string> text;
+    in property <string> corner;
+    in property <float> percent;
+    in property <[float]> history;
+    compact: true;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        LabelText { text: root.label; vertical-alignment: center; horizontal-stretch: 1; }
+        if root.corner != "": Rectangle {
+            width: 90px;
+            MicroText { width: parent.width; text: root.corner; horizontal-alignment: right; vertical-alignment: center; }
+        }
+    }
+    // A fixed box: the number changes every second.
+    Rectangle {
+        height: 40px;
+        MetricText { x: 0; y: 2px; width: parent.width; height: 32px; text: root.text; vertical-alignment: center; }
+    }
+    AsciiBar { value: root.percent; }
+    Rectangle { height: 8px; }
+    Sparkline {
+        height: 44px;
+        values: root.history;
+        has-minimum: true;
+        minimum: 0;
+        has-maximum: true;
+        maximum: 100;
+    }
 }
 
 export component PerformancePage inherits ScrollView {
-    VerticalLayout {
+    HorizontalLayout {
         alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Performance"; }
-        PageSubtitle { text: "LIVE SYSTEM LOAD · WINDOWS TWEAKS · PROFILES"; }
-        Section {
-            header: "PERFORMANCE";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            max-width: 1040px + 2 * Theme.page-pad-x;
+            horizontal-stretch: 1;
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            padding-bottom: Theme.page-pad-bottom;
+            spacing: Theme.section-gap;
+            VerticalLayout {
+                spacing: 4px;
+                PageTitle { text: "Performance"; }
+                PageSubtitle { text: "LIVE SYSTEM LOAD · WINDOWS TWEAKS · PROFILES"; }
+                Rectangle { height: 2px; }
+            }
+
+            GlassPanel {
+                pad-left: 18px;
+                SectionHead {
+                    header: "SYSTEM LOAD";
+                    Rectangle {
+                        width: 320px;
+                        MicroText {
+                            width: parent.width;
+                            text: PerformanceState.game-load-text;
+                            color: Theme.accent;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                Rectangle { height: 10px; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    LoadTile { label: "CPU"; text: PerformanceState.cpu-text; percent: PerformanceState.cpu-percent; history: PerformanceState.cpu-history; }
+                    LoadTile {
+                        label: "GPU";
+                        corner: PerformanceState.gpu-temp-text;
+                        text: PerformanceState.gpu-text;
+                        percent: PerformanceState.gpu-percent;
+                        history: PerformanceState.gpu-history;
+                    }
+                    LoadTile { label: "RAM"; text: PerformanceState.ram-text; percent: PerformanceState.ram-percent; history: PerformanceState.ram-history; }
+                }
+                Rectangle { height: 8px; }
+                MicroText {
+                    text: "Traces cover the last two minutes, one sample per second. The tag on this section shows what the game itself is using when a session runs.";
+                    wrap: word-wrap;
+                    overflow: clip;
+                }
+            }
+
+            GlassPanel {
+                pad-left: 18px;
+                SectionHead {
+                    header: "HARDWARE";
+                    GhostButton { text: "refresh"; clicked => { PerformanceState.refresh-system(); } }
+                }
+                Rectangle { height: 10px; }
+                for row in PerformanceState.hardware-rows: InfoRow { label: row.label; value: row.value; }
+            }
+
+            Section {
+                header: "VIRTUALIZATION";
+                for row in PerformanceState.virtualization-rows: InfoRow { label: row.label; value: row.value; }
+                Rectangle { height: 10px; }
+                ProseText {
+                    max-width: 720px;
+                    text: "If firmware virtualization is disabled it must be enabled in the BIOS/UEFI. Windows cannot change it, and this application never modifies firmware or boot settings.";
+                }
+            }
+
+            Section {
+                header: "NETWORK";
+                LeaderRow { label: "Connection quality"; value: PerformanceState.network-status; value-width: 460px; }
+                Rectangle { height: 10px; }
+                ProseText {
+                    max-width: 720px;
+                    text: "Measured passively with pings while a game session runs. Game endpoints are preferred; when none answer, the reference host from Settings is measured instead and the readout reflects link quality rather than game-server latency.";
+                }
+            }
+
+            Section {
+                header: "MONITORS";
+                for row in PerformanceState.displays: TableRow {
+                    ValueText { width: 130px; text: row.device; color: Theme.text-muted; }
+                    ValueText { horizontal-stretch: 1; text: row.name; }
+                    ValueText { width: 170px; text: row.mode; }
+                }
+            }
+
+            Section {
+                header: "SESSION TWEAKS";
+                ProseText {
+                    max-width: 820px;
+                    text: "These apply only while a game session runs and are restored the moment it ends, even after a crash. Unlike the persistent tweaks below, nothing survives the session.";
+                }
+                Rectangle { height: 8px; }
+                VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    HorizontalLayout {
+                        alignment: start;
+                        CheckBox {
+                            text: "Xbox Game Bar off while the game runs";
+                            checked <=> PerformanceState.session-game-bar-off;
+                            toggled(on) => { PerformanceState.session-game-bar-changed(on); }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        CheckBox {
+                            text: "fullscreen optimizations off while the game runs";
+                            checked <=> PerformanceState.session-fse-off;
+                            toggled(on) => { PerformanceState.session-fse-changed(on); }
+                        }
+                    }
+                }
+            }
+
+            GlassPanel {
+                pad-left: 18px;
+                SectionHead {
+                    header: "WINDOWS TWEAKS";
+                    GhostButton {
+                        text: "revert all";
+                        enabled: !PerformanceState.tweaks-busy;
+                        tooltip: "Disables every enabled tweak and restores the captured original values";
+                        clicked => { PerformanceState.disable-all-tweaks(); }
+                    }
+                    GhostButton {
+                        text: "refresh";
+                        enabled: !PerformanceState.tweaks-busy;
+                        clicked => { PerformanceState.reload-tweaks(); }
+                    }
+                }
+                Rectangle { height: 10px; }
+                ProseText {
+                    max-width: 820px;
+                    text: "These stay on until you turn them off, unlike profile settings which only last for a session. Before a tweak is first applied, Optima records the exact registry values it is replacing; disabling puts those originals back. Expand any row to see what it really does before deciding.";
+                }
+                Rectangle { height: 8px; }
+                for row[i] in PerformanceState.tweaks: VerticalLayout {
+                    padding-top: row.category != "" && i > 0 ? 10px : 0px;
+                    if row.category != "": LabelText { height: 20px; text: row.category; vertical-alignment: bottom; }
+                    TableRow {
+                        DetailExpander {
+                            chip: row.status == 1 ? "ON" : row.status == 2 ? "MIXED" : "OFF";
+                            chip-on: row.status == 1;
+                            chip-enabled: !PerformanceState.tweaks-busy;
+                            title: row.name;
+                            admin: row.admin;
+                            restart: row.restart;
+                            moderate: row.moderate;
+                            changes: row.changes;
+                            benefit: row.benefit;
+                            downside: row.downside;
+                            body-indent: 76px;
+                            label-width: 90px;
+                            chip-clicked => { PerformanceState.toggle-tweak(i); }
+                        }
+                    }
+                }
+                if PerformanceState.tweaks-status != "": VerticalLayout {
+                    padding-top: 8px;
+                    ProseText { max-width: 760px; text: PerformanceState.tweaks-status; color: Theme.warn; }
+                }
+            }
+
+            GlassPanel {
+                pad-left: 18px;
+                SectionHead {
+                    header: "PROFILES";
+                    GhostButton { text: "import"; clicked => { PerformanceState.import-profile(); } }
+                    GhostButton { text: "export"; clicked => { PerformanceState.export-profile(); } }
+                }
+                Rectangle { height: 10px; }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 24px;
+                    VerticalLayout {
+                        width: 270px;
+                        alignment: start;
+                        Flickable {
+                            height: min(300px, list.preferred-height);
+                            content-height: list.preferred-height;
+                            list := VerticalLayout {
+                                width: parent.width;
+                                for p[i] in PerformanceState.profiles: ListRow {
+                                    label: p.name;
+                                    selected: i == PerformanceState.selected-profile;
+                                    clicked => { PerformanceState.select-profile(i); }
+                                    VerticalLayout {
+                                        padding-top: 3px;
+                                        padding-bottom: 3px;
+                                        BodyText { text: p.name; }
+                                        if p.description != "": ProseText {
+                                            text: p.description;
+                                            font-size: Theme.size-micro;
+                                            color: Theme.text-muted;
+                                            max-width: 230px;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: start;
+                        spacing: 0px;
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            LabelText { width: 150px; text: "name"; vertical-alignment: center; }
+                            TextBox { text <=> PerformanceState.edit-name; label: "name"; }
+                        }
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            LabelText { width: 150px; text: "display"; vertical-alignment: center; }
+                            MicroText {
+                                horizontal-stretch: 1;
+                                text: "The virtual display and its resolution are one choice for every profile now. It is on the DISPLAY page.";
+                                wrap: word-wrap;
+                                overflow: clip;
+                                vertical-alignment: center;
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            alignment: start;
+                            LabelText { width: 150px; text: "power plan"; vertical-alignment: center; }
+                            ComboBox {
+                                width: 230px;
+                                label: "power plan";
+                                model: PerformanceState.power-plan-options;
+                                current-index <=> PerformanceState.edit-power-plan;
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            alignment: start;
+                            LabelText { width: 150px; text: "process priority"; vertical-alignment: center; }
+                            ComboBox {
+                                width: 230px;
+                                label: "process priority";
+                                model: PerformanceState.priority-options;
+                                current-index <=> PerformanceState.edit-priority;
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            alignment: start;
+                            LabelText { width: 150px; text: "power throttling"; vertical-alignment: center; }
+                            CheckBox { text: "disable for game processes"; checked <=> PerformanceState.edit-throttling; }
+                        }
+                        HorizontalLayout {
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            Rectangle {
+                                width: 150px;
+                                LabelText { width: parent.width; text: "close before launch"; vertical-alignment: center; }
+                                TouchArea {
+                                    Tooltip { TooltipCard { text: "Comma-separated process names. Only these are ever closed, and only when this profile runs."; } }
+                                }
+                            }
+                            TextBox {
+                                text <=> PerformanceState.edit-cleanup;
+                                label: "close before launch";
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-top: 14px;
+                            spacing: 8px;
+                            alignment: start;
+                            PrimaryButton { text: "Save profile"; font-size: Theme.size-value; clicked => { PerformanceState.save-profile(); } }
+                            SecondaryButton { text: "Delete"; clicked => { PerformanceState.delete-profile(); } }
+                        }
+                        if PerformanceState.editor-status != "": VerticalLayout {
+                            padding-top: 8px;
+                            ProseText { max-width: 560px; text: PerformanceState.editor-status; color: Theme.warn; }
+                        }
+                    }
+                }
+                Rectangle { height: 14px; }
+                Expander {
+                    header: "what each setting does";
+                    VerticalLayout {
+                        padding-top: 4px;
+                        for e in PerformanceState.explanations: DetailExpander {
+                            title: e.title;
+                            restart: e.restart;
+                            admin: e.admin;
+                            restart-first: true;
+                            changes: e.changes;
+                            benefit: e.benefit;
+                            downside: e.downside;
+                            label-width: 110px;
+                        }
+                    }
+                }
+            }
         }
     }
 }

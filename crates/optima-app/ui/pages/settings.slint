@@ -1,28 +1,842 @@
-// Placeholder for Views/SettingsView.xaml: the page's agent replaces this file, keeping the names
-// `SettingsState` and `SettingsPage` (the contract is at the top of src/pages/mod.rs).
-import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
+// Views/SettingsView.xaml: the section list down the left, the find box, and the open section's
+// cards of rows (or, while the box has words, every row that matches), with the pinned save bar.
+// The rows' texts, what shows and the section counts come from src/pages/settings.rs.
+import { Theme, Motion } from "../components/theme.slint";
+import { PageTitle, PageSubtitle, MicroText } from "../components/text.slint";
 import { ScrollView } from "../components/lists.slint";
+import { SettingsCard, SettingRow } from "../components/setting-row.slint";
+import { Switch, TextBox, ComboBox, Segmented } from "../components/inputs.slint";
+import { Clickable, PrimaryButton, SecondaryButton, GhostButton } from "../components/buttons.slint";
+import { FocusRing } from "../components/glass.slint";
+import { Icons } from "../components/icons.slint";
+
+export struct SettingsRowText {
+    header: string,
+    hint: string,
+    info: string,
+    shown: bool,
+}
+
+export struct SettingsCardEntry {
+    header: string,
+    shown: bool,
+}
+
+export struct SettingsSectionEntry {
+    label: string,
+    blurb: string,
+    count: int,
+    shown: bool,
+}
+
+export struct AccentSwatch {
+    name: string,
+    color: color,
+    selected: bool,
+}
+
+export struct SavedChip {
+    key: string,
+    name: string,
+    id: string,
+    show-id: bool,
+    active: bool,
+}
+
+export struct SavedChipLine {
+    chips: [SavedChip],
+}
 
 export global SettingsState {
     // On screen: the page is open and the window is showing (src/pages/settings.rs sets it).
     in property <bool> on-screen;
+
+    // The page: the rows (by index, the table in src/pages/settings/model.rs), the cards, the
+    // sections down the left, the open one (-1 while the find box shows every match).
+    in property <[SettingsRowText]> rows;
+    in property <[SettingsCardEntry]> cards;
+    in property <[SettingsSectionEntry]> sections;
+    in property <int> selected;
+    in property <bool> no-matches;
+    in-out property <string> search-text;
+    callback search-edited(string);
+    callback select-section(int);
+
+    // PLAYER.
+    in-out property <string> player-query;
+    in property <string> track-message;
+    in property <bool> tracking;
+    in property <bool> has-tracked;
+    in property <string> tracked-name;
+    in property <string> tracked-initial;
+    in property <string> tracked-id-text;
+    in property <string> tracked-summary;
+    in property <string> tracked-status;
+    in property <bool> tracked-status-ok: true;
+    in property <bool> tracked-saved;
+    in property <[SavedChipLine]> chip-lines;
+    in property <bool> no-saved;
+    callback track();
+    callback save-tracked();
+    callback stop-tracking();
+    callback use-saved(string);
+    callback remove-saved(string);
+    // The width the saved chips wrap in.
+    callback chips-width(length);
+
+    // The choices' options.
+    in property <[string]> theme-options;
+    in property <[string]> animation-options;
+    in property <[string]> provider-options;
+    in property <[string]> log-level-options;
+
+    // The form: everything the save bar watches. `edited` after any change made here.
+    in-out property <int> theme-index;
+    in property <[AccentSwatch]> swatches;
+    in-out property <string> accent-hex;
+    in property <color> accent-preview;
+    in-out property <int> animations-index;
+    in-out property <bool> presence-enabled;
+    in-out property <bool> presence-in-launcher;
+    in-out property <string> application-id;
+    in-out property <string> webhook;
+    in-out property <bool> watch-mode;
+    in-out property <bool> crash-relaunch;
+    in-out property <bool> keep-in-tray;
+    in-out property <bool> start-with-windows;
+    in-out property <bool> boost-at-start;
+    in-out property <bool> update-automatically;
+    in-out property <int> provider-index;
+    in-out property <bool> frametime-capture;
+    in-out property <string> reference-host;
+    in-out property <string> install-path;
+    in-out property <string> vdd-path;
+    in-out property <string> launch-command;
+    in-out property <int> log-level-index;
+    in-out property <bool> developer-mode;
+    in-out property <bool> mock-metrics;
+    callback edited();
+    callback select-accent(int);
+    callback choose-presence();
+    callback link-discord();
+    callback test-tracker();
+
+    // The pinned save bar.
+    in property <bool> save-bar-visible;
+    in property <string> save-bar-mark: "[ ! ]";
+    in property <string> save-bar-text;
+    in property <bool> has-unsaved;
+    callback undo();
+    callback save();
 }
 
-export component SettingsPage inherits ScrollView {
-    VerticalLayout {
-        alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Settings"; }
-        PageSubtitle { text: "%LOCALAPPDATA%\\Optima"; }
-        Section {
-            header: "SETTINGS";
-            ProseText { text: "coming in the port"; }
+// A row of the page by its index in the table: its texts come from Rust.
+component Row inherits SettingRow {
+    in property <int> i;
+    header: SettingsState.rows[root.i].header;
+    hint: SettingsState.rows[root.i].hint;
+    info: SettingsState.rows[root.i].info;
+}
+
+component RowSwitch inherits Switch {
+    toggled => { SettingsState.edited(); }
+}
+
+// Style RowBox: 260 x 34.
+component RowBox inherits TextBox {
+    width: 260px;
+    height: 34px;
+    edited => { SettingsState.edited(); }
+}
+
+// One entry of the list down the left: a diamond, the label and the count; the open one marked.
+component SectionItem inherits Clickable {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> chosen;
+    property <float> dim: root.count == 0 ? 0.4 : 1;
+    label: root.text;
+    accessible-role: list-item;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.chosen;
+    height: 44px;
+    Rectangle {
+        background: root.chosen ? Theme.surface-raised : (root.hovered ? Theme.glass-surface1 : transparent);
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Rectangle {
+            width: 9px;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                background: root.chosen ? Theme.accent : Theme.hairline-strong;
+                transform-rotation: 45deg;
+                transform-origin: { x: 3px, y: 3px };
+                opacity: root.dim;
+            }
         }
+        Text {
+            text: root.text;
+            font-family: Theme.font-body;
+            font-size: 14px;
+            color: root.chosen || root.hovered ? Theme.text : Theme.text-secondary;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            opacity: root.dim;
+        }
+        MicroText {
+            text: root.count;
+            vertical-alignment: center;
+            opacity: root.dim;
+        }
+    }
+}
+
+// One accent preset: a 24 px swatch in a 2 px ring, ringed when it is the box's colour.
+component Swatch inherits Clickable {
+    in property <color> color;
+    in property <bool> selected;
+    width: 28px;
+    height: 28px;
+    Rectangle {
+        border-width: 2px;
+        border-color: root.selected ? Theme.text : transparent;
+        Rectangle {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            background: root.color;
+            border-width: 1px;
+            border-color: root.hovered ? Theme.text : Theme.glass-highlight;
+        }
+    }
+}
+
+// The name part of a saved chip: the GhostButton look around the name and the id.
+component ChipName inherits Clickable {
+    in property <string> name;
+    in property <string> id;
+    in property <bool> show-id;
+    label: root.name;
+    tooltip: "Track this player";
+    min-height: 36px;
+    min-width: lay.min-width;
+    preferred-width: lay.preferred-width;
+    if root.hovered: Rectangle { background: Theme.glass-surface1; }
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.name;
+            font-family: Theme.font-body;
+            font-size: Theme.size-body;
+            color: root.hovered ? Theme.accent : Theme.text;
+            vertical-alignment: center;
+        }
+        if root.show-id: MicroText {
+            text: root.id;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// SectionTitle and SectionBlurb, then the section's cards 16 px apart.
+component SectionPage inherits VerticalLayout {
+    in property <int> index;
+    spacing: 16px;
+    VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: SettingsState.sections[root.index].label;
+            font-family: Theme.font-body;
+            font-size: 22px;
+            font-weight: 600;
+            color: Theme.text;
+            overflow: elide;
+        }
+        Text {
+            text: SettingsState.sections[root.index].blurb;
+            font-family: Theme.font-body;
+            font-size: Theme.size-body;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+        }
+    }
+    @children
+}
+
+component Card inherits SettingsCard {
+    in property <int> index;
+    header: SettingsState.cards[root.index].header;
+}
+
+// The tracked player: who HOME, the session stats and Discord follow.
+component TrackedCard inherits Rectangle {
+    background: Theme.tile;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    lay := HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                background: Theme.glass-surface2;
+                border-width: 1px;
+                border-color: Theme.hairline-strong;
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: SettingsState.tracked-initial;
+                    font-family: Theme.font-body;
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: Theme.accent;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                Text {
+                    text: SettingsState.tracked-name;
+                    font-family: Theme.font-body;
+                    font-size: 18px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                MicroText {
+                    text: SettingsState.tracked-id-text;
+                    vertical-alignment: center;
+                }
+            }
+            if SettingsState.tracked-summary != "": MicroText {
+                text: SettingsState.tracked-summary;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                overflow: clip;
+            }
+            HorizontalLayout {
+                padding-top: 2px;
+                spacing: 8px;
+                VerticalLayout {
+                    padding-top: 5px;
+                    alignment: start;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: SettingsState.tracked-status-ok ? Theme.ok : Theme.warn;
+                    }
+                }
+                Text {
+                    text: SettingsState.tracked-status;
+                    font-family: Theme.font-body;
+                    font-size: 12px;
+                    color: SettingsState.tracked-status-ok ? Theme.ok : Theme.warn;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: SettingsState.tracked-saved ? "Saved in Optima" : "Save to Optima";
+                    enabled: !SettingsState.tracked-saved;
+                    min-height: 40px;
+                    tooltip: "Keeps this player in Optima: one click tracks them again, here or in the title bar";
+                    clicked => { SettingsState.save-tracked(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                GhostButton {
+                    text: "×";
+                    width: 40px;
+                    min-height: 40px;
+                    label: "Stop tracking";
+                    tooltip: "Stop tracking: HOME, sessions and Discord follow nobody until a player is tracked again";
+                    clicked => { SettingsState.stop-tracking(); }
+                }
+            }
+        }
+    }
+}
+
+// Pinned save bar: the one save control on the page. It appears whenever anything differs from
+// the last save, and confirms in place with [ OK ] before going.
+component SaveBar inherits Rectangle {
+    background: Theme.surface;
+    property <brush> ink: SettingsState.save-bar-mark == "[ OK ]" ? Theme.ok : Theme.accent;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    Rectangle { y: 0; height: 1px; background: Theme.accent; }
+    lay := HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 8px;
+        MicroText {
+            text: SettingsState.save-bar-mark;
+            font-size: 12px;
+            color: root.ink;
+            vertical-alignment: center;
+        }
+        MicroText {
+            text: SettingsState.save-bar-text;
+            font-size: 12px;
+            color: root.ink;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-height: 40px;
+        }
+        if SettingsState.has-unsaved: HorizontalLayout {
+            spacing: 10px;
+            SecondaryButton {
+                text: "Undo";
+                min-height: 40px;
+                clicked => { SettingsState.undo(); }
+            }
+            PrimaryButton {
+                text: "Save settings";
+                min-height: 40px;
+                clicked => { SettingsState.save(); }
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    // The right column fills the window up to a readable width; the page stays on the left.
+    property <length> right-width: max(240px, min(876px, root.width - 10px - 2 * Theme.page-pad-x - 244px));
+
+    ScrollView {
+        VerticalLayout {
+            alignment: start;
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            // Room at the bottom, so the save bar never covers the last row.
+            padding-bottom: 72px;
+            spacing: 24px;
+
+            HorizontalLayout {
+                alignment: start;
+                HorizontalLayout {
+                    width: 244px + root.right-width;
+                    VerticalLayout {
+                        alignment: end;
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        PageTitle { text: "Settings"; }
+                        PageSubtitle { text: "%LOCALAPPDATA%\\Optima"; }
+                    }
+                    VerticalLayout {
+                        alignment: end;
+                        // Find a setting: every section narrows to the rows whose label, hint, note, card or section has the words.
+                        TextBox {
+                            width: 320px;
+                            min-height: 40px;
+                            label: "Find a setting";
+                            leading-icon: Icons.search;
+                            placeholder: "find a setting";
+                            font-family: Theme.font-body;
+                            font-size: 13px;
+                            text <=> SettingsState.search-text;
+                            edited(text) => { SettingsState.search-edited(text); }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 24px;
+
+                list := FocusScope {
+                    width: 220px;
+                    accessible-role: AccessibleRole.list;
+                    accessible-label: "Settings sections";
+                    key-pressed(event) => {
+                        if (event.text == Key.UpArrow && SettingsState.selected > 0) {
+                            SettingsState.select-section(SettingsState.selected - 1);
+                            return accept;
+                        }
+                        if (event.text == Key.DownArrow && SettingsState.selected < SettingsState.sections.length - 1) {
+                            SettingsState.select-section(SettingsState.selected + 1);
+                            return accept;
+                        }
+                        reject
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 2px;
+                        for section[i] in SettingsState.sections: SectionItem {
+                            text: section.label;
+                            count: section.count;
+                            chosen: i == SettingsState.selected;
+                            clicked => { SettingsState.select-section(i); }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    width: root.right-width;
+                    alignment: start;
+                    spacing: 16px;
+
+                    if SettingsState.no-matches: Text {
+                        text: "No setting matches that. Try another word, or clear the box to see every section.";
+                        font-family: Theme.font-body;
+                        font-size: Theme.size-body;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    // PLAYER
+                    if SettingsState.sections[0].shown: SectionPage {
+                        index: 0;
+                        if SettingsState.cards[0].shown: Card {
+                            index: 0;
+                            if SettingsState.rows[0].shown: Row {
+                                i: 0;
+                                stacked: true;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    HorizontalLayout {
+                                        spacing: 10px;
+                                        TextBox {
+                                            min-height: 44px;
+                                            label: "In-game name or account ID";
+                                            placeholder: "e.g. Kestrel or 48211907";
+                                            font-family: Theme.font-body;
+                                            font-size: 14px;
+                                            text <=> SettingsState.player-query;
+                                            edited => { SettingsState.edited(); }
+                                            accepted => {
+                                                if (!SettingsState.tracking) {
+                                                    SettingsState.track();
+                                                }
+                                            }
+                                        }
+                                        PrimaryButton {
+                                            // A lookup can take ten seconds or more on a slow API; the button says it is working.
+                                            text: SettingsState.tracking ? "Looking up…" : "Track";
+                                            enabled: !SettingsState.tracking;
+                                            min-height: 44px;
+                                            clicked => { SettingsState.track(); }
+                                        }
+                                    }
+                                    if SettingsState.track-message != "": Text {
+                                        text: SettingsState.track-message;
+                                        font-family: Theme.font-body;
+                                        font-size: 12px;
+                                        color: Theme.warn;
+                                        wrap: word-wrap;
+                                    }
+                                    if SettingsState.has-tracked: VerticalLayout {
+                                        padding-top: 12px;
+                                        TrackedCard { }
+                                    }
+                                }
+                            }
+                            if SettingsState.rows[1].shown: Row {
+                                i: 1;
+                                stacked: true;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 8px;
+                                    changed width => { SettingsState.chips-width(self.width); }
+                                    init => { SettingsState.chips-width(self.width); }
+                                    for line in SettingsState.chip-lines: HorizontalLayout {
+                                        alignment: start;
+                                        spacing: 8px;
+                                        for chip in line.chips: Rectangle {
+                                            background: Theme.tile;
+                                            border-width: 1px;
+                                            border-color: chip.active ? Theme.accent : Theme.hairline;
+                                            min-width: chip-lay.min-width;
+                                            preferred-width: chip-lay.preferred-width;
+                                            min-height: chip-lay.min-height;
+                                            chip-lay := HorizontalLayout {
+                                                padding: 1px;
+                                                ChipName {
+                                                    name: chip.name;
+                                                    id: chip.id;
+                                                    show-id: chip.show-id;
+                                                    clicked => { SettingsState.use-saved(chip.key); }
+                                                }
+                                                Rectangle { width: 1px; background: Theme.hairline; }
+                                                GhostButton {
+                                                    text: "×";
+                                                    width: 34px;
+                                                    label: "Remove " + chip.name;
+                                                    tooltip: "Remove from Optima";
+                                                    clicked => { SettingsState.remove-saved(chip.key); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if SettingsState.no-saved: Text {
+                                        text: "Nobody saved yet. Track a player, then Save to Optima.";
+                                        font-family: Theme.font-body;
+                                        font-size: 12px;
+                                        color: Theme.text-muted;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // APPEARANCE
+                    if SettingsState.sections[1].shown: SectionPage {
+                        index: 1;
+                        if SettingsState.cards[1].shown: Card {
+                            index: 1;
+                            if SettingsState.rows[2].shown: Row {
+                                i: 2;
+                                Segmented {
+                                    label: "Theme";
+                                    options: SettingsState.theme-options;
+                                    selected <=> SettingsState.theme-index;
+                                    chose => { SettingsState.edited(); }
+                                }
+                            }
+                            if SettingsState.rows[3].shown: Row {
+                                i: 3;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    for swatch[k] in SettingsState.swatches: VerticalLayout {
+                                        alignment: center;
+                                        Swatch {
+                                            color: swatch.color;
+                                            selected: swatch.selected;
+                                            label: swatch.name;
+                                            tooltip: swatch.name;
+                                            clicked => { SettingsState.select-accent(k); }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        TextBox {
+                                            width: 92px;
+                                            label: "Accent hex";
+                                            text <=> SettingsState.accent-hex;
+                                            edited => { SettingsState.edited(); }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        padding-left: 2px;
+                                        Rectangle {
+                                            width: 24px;
+                                            height: 24px;
+                                            background: SettingsState.accent-preview;
+                                            border-width: 1px;
+                                            border-color: Theme.glass-border;
+                                        }
+                                    }
+                                }
+                            }
+                            if SettingsState.rows[4].shown: Row {
+                                i: 4;
+                                Segmented {
+                                    label: "Animations";
+                                    options: SettingsState.animation-options;
+                                    selected <=> SettingsState.animations-index;
+                                    chose => { SettingsState.edited(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // DISCORD
+                    if SettingsState.sections[2].shown: SectionPage {
+                        index: 2;
+                        if SettingsState.cards[2].shown: Card {
+                            index: 2;
+                            if SettingsState.rows[5].shown: Row {
+                                i: 5;
+                                RowSwitch { label: "Game activity"; checked <=> SettingsState.presence-enabled; }
+                            }
+                            if SettingsState.rows[6].shown: Row {
+                                i: 6;
+                                RowSwitch {
+                                    label: "Launcher activity";
+                                    enabled: SettingsState.presence-enabled;
+                                    checked <=> SettingsState.presence-in-launcher;
+                                }
+                            }
+                            if SettingsState.rows[7].shown: Row {
+                                i: 7;
+                                SecondaryButton {
+                                    text: "Choose…";
+                                    enabled: SettingsState.presence-enabled;
+                                    clicked => { SettingsState.choose-presence(); }
+                                }
+                            }
+                            if SettingsState.rows[8].shown: Row {
+                                i: 8;
+                                RowBox { label: "Application ID"; text <=> SettingsState.application-id; }
+                            }
+                        }
+                        if SettingsState.cards[3].shown: Card {
+                            index: 3;
+                            if SettingsState.rows[9].shown: Row {
+                                i: 9;
+                                SecondaryButton {
+                                    text: "Link account…";
+                                    clicked => { SettingsState.link-discord(); }
+                                }
+                            }
+                            if SettingsState.rows[10].shown: Row {
+                                i: 10;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    RowBox { label: "Tracker webhook"; text <=> SettingsState.webhook; }
+                                    SecondaryButton {
+                                        text: "Send test";
+                                        clicked => { SettingsState.test-tracker(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // GAME AND WATCHDOG
+                    if SettingsState.sections[3].shown: SectionPage {
+                        index: 3;
+                        if SettingsState.cards[4].shown: Card {
+                            index: 4;
+                            if SettingsState.rows[11].shown: Row {
+                                i: 11;
+                                RowSwitch { label: "Auto-attach"; checked <=> SettingsState.watch-mode; }
+                            }
+                            if SettingsState.rows[12].shown: Row {
+                                i: 12;
+                                RowSwitch { label: "Crash relaunch"; checked <=> SettingsState.crash-relaunch; }
+                            }
+                        }
+                    }
+
+                    // GENERAL
+                    if SettingsState.sections[4].shown: SectionPage {
+                        index: 4;
+                        if SettingsState.cards[5].shown: Card {
+                            index: 5;
+                            if SettingsState.rows[13].shown: Row {
+                                i: 13;
+                                RowSwitch { label: "Keep in tray"; checked <=> SettingsState.keep-in-tray; }
+                            }
+                            if SettingsState.rows[14].shown: Row {
+                                i: 14;
+                                RowSwitch { label: "Start with Windows"; checked <=> SettingsState.start-with-windows; }
+                            }
+                            if SettingsState.rows[15].shown: Row {
+                                i: 15;
+                                RowSwitch { label: "Boost at start"; checked <=> SettingsState.boost-at-start; }
+                            }
+                            if SettingsState.rows[16].shown: Row {
+                                i: 16;
+                                RowSwitch { label: "Update automatically"; checked <=> SettingsState.update-automatically; }
+                            }
+                        }
+                        if SettingsState.cards[6].shown: Card {
+                            index: 6;
+                            if SettingsState.rows[17].shown: Row {
+                                i: 17;
+                                Segmented {
+                                    label: "Display provider";
+                                    options: SettingsState.provider-options;
+                                    selected <=> SettingsState.provider-index;
+                                    chose => { SettingsState.edited(); }
+                                }
+                            }
+                            if SettingsState.rows[18].shown: Row {
+                                i: 18;
+                                RowSwitch { label: "Frametime capture"; checked <=> SettingsState.frametime-capture; }
+                            }
+                            if SettingsState.rows[19].shown: Row {
+                                i: 19;
+                                RowBox { label: "Reference host"; text <=> SettingsState.reference-host; }
+                            }
+                        }
+                    }
+
+                    // ADVANCED
+                    if SettingsState.sections[5].shown: SectionPage {
+                        index: 5;
+                        if SettingsState.cards[7].shown: Card {
+                            index: 7;
+                            if SettingsState.rows[20].shown: Row {
+                                i: 20;
+                                RowBox { label: "Play Games folder"; text <=> SettingsState.install-path; }
+                            }
+                            if SettingsState.rows[21].shown: Row {
+                                i: 21;
+                                RowBox { label: "VDD settings file"; text <=> SettingsState.vdd-path; }
+                            }
+                            if SettingsState.rows[22].shown: Row {
+                                i: 22;
+                                RowBox { label: "Custom launch command"; text <=> SettingsState.launch-command; }
+                            }
+                        }
+                        if SettingsState.cards[8].shown: Card {
+                            index: 8;
+                            if SettingsState.rows[23].shown: Row {
+                                i: 23;
+                                ComboBox {
+                                    width: 160px;
+                                    label: "Log level";
+                                    model: SettingsState.log-level-options;
+                                    current-index <=> SettingsState.log-level-index;
+                                    selected => { SettingsState.edited(); }
+                                }
+                            }
+                            if SettingsState.rows[24].shown: Row {
+                                i: 24;
+                                RowSwitch { label: "Developer mode"; checked <=> SettingsState.developer-mode; }
+                            }
+                            if SettingsState.rows[25].shown: Row {
+                                i: 25;
+                                RowSwitch { label: "Mock fps provider"; checked <=> SettingsState.mock-metrics; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    bar := SaveBar {
+        x: 0;
+        width: root.width;
+        height: self.preferred-height;
+        // Arrives 14 px from below (Flow.Arrive).
+        y: SettingsState.save-bar-visible ? root.height - self.height : root.height - self.height + 14px;
+        animate y { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: SettingsState.save-bar-visible;
     }
 }

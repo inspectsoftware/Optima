@@ -1,0 +1,164 @@
+// Pieces the PERFORMANCE, SESSIONS and COMP pages share, built from the component library.
+import { Theme, Motion } from "../components/theme.slint";
+import { DotLeader, LabelText, ValueText, Badge, BodyText, ProseText } from "../components/text.slint";
+import { ChipButton } from "../components/buttons.slint";
+import { Icon, Icons } from "../components/icons.slint";
+import { FocusRing, TooltipCard } from "../components/glass.slint";
+
+// The header line of Components.xaml "Section" when its Tag holds controls (GhostButtons, a live
+// text): put it first in a GlassPanel { pad-left: 18px; } with a 10 px gap under it, as Section has.
+export component SectionHead inherits HorizontalLayout {
+    in property <string> header;
+    spacing: 8px;
+    Text {
+        text: root.header;
+        font-family: Theme.font-body;
+        font-size: Theme.size-label;
+        font-weight: 600;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    @children
+}
+
+// A label, the dot leader and a value (the Leader rows of PerformanceView and CompView). The value
+// sits in a box of `value-width` (0: its own width) so a live value does not re-lay the page.
+export component LeaderRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <length> value-width: 0px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    spacing: 0px;
+    LabelText { text: root.label; vertical-alignment: center; }
+    DotLeader { }
+    if root.value-width == 0: ValueText { text: root.value; vertical-alignment: center; }
+    if root.value-width > 0: Rectangle {
+        width: root.value-width;
+        ValueText {
+            width: parent.width;
+            text: root.value;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// A badge with the 8 px gap before it (PerformanceView's ReqBadge), with an optional tooltip.
+export component ReqBadge inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> kind: Theme.info;
+    in property <string> tooltip;
+    padding-left: 8px;
+    alignment: center;
+    Badge {
+        text: root.text;
+        kind: root.kind;
+        if root.tooltip != "": TouchArea {
+            Tooltip { TooltipCard { text: root.tooltip; } }
+        }
+    }
+}
+
+// A label/text pair of an explanation (changes, benefit, downside).
+component ExplainLine inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> text;
+    in property <color> color: Theme.text-secondary;
+    in property <length> label-width;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    LabelText { width: root.label-width; text: root.label; vertical-alignment: top; }
+    ProseText { text: root.text; color: root.color; max-width: 700px; horizontal-stretch: 1; }
+}
+
+// An Expander whose header is more than a string (the WINDOWS TWEAKS rows and the explanations):
+// an optional toggle chip, a title and the ADMIN / RESTART / MODERATE badges; opened, the three
+// explanation lines under it. A click on the header (not on the chip) opens and closes it.
+export component DetailExpander {
+    in-out property <bool> expanded;
+    in property <string> chip;            // "" for no chip
+    in property <bool> chip-on;
+    in property <bool> chip-enabled: true;
+    in property <string> title;
+    in property <bool> admin;
+    in property <bool> restart;
+    in property <bool> moderate;
+    in property <bool> restart-first;     // the explanations list RESTART before ADMIN
+    in property <string> changes;
+    in property <string> benefit;
+    in property <string> downside;
+    in property <length> body-indent: 0px;
+    in property <length> label-width: 90px;
+    callback chip-clicked;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    min-width: lay.min-width;
+
+    lay := VerticalLayout {
+        padding-top: 1px;
+        padding-bottom: 1px;
+        head := Rectangle {
+            min-height: hl.min-height;
+            accessible-role: button;
+            accessible-label: root.title;
+            accessible-expandable: true;
+            accessible-expanded: root.expanded;
+            accessible-action-default => { root.expanded = !root.expanded; }
+            hta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.expanded = !root.expanded; }
+            }
+            hl := HorizontalLayout {
+                padding-top: 3px;
+                padding-bottom: 3px;
+                spacing: 6px;
+                alignment: start;
+                Rectangle {
+                    width: 13px;
+                    Icon {
+                        symbol: Icons.chevron-right;
+                        size: 13px;
+                        color: root.expanded || hta.has-hover ? Theme.accent : Theme.text-muted;
+                        transform-rotation: root.expanded ? 90deg : 0deg;
+                        transform-origin: { x: self.width / 2, y: self.height / 2 };
+                        animate transform-rotation { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+                    }
+                }
+                if root.chip != "": ChipButton {
+                    min-width: 64px;
+                    text: root.chip;
+                    chosen: root.chip-on;
+                    enabled: root.chip-enabled;
+                    tooltip: "Click to toggle";
+                    clicked => { root.chip-clicked(); }
+                }
+                BodyText {
+                    text: root.title;
+                    vertical-alignment: center;
+                    overflow: clip;
+                }
+                if root.restart && root.restart-first: ReqBadge { text: "RESTART"; }
+                if root.admin: ReqBadge { text: "ADMIN"; }
+                if root.restart && !root.restart-first: ReqBadge { text: "RESTART"; }
+                if root.moderate: ReqBadge {
+                    text: "MODERATE";
+                    kind: Theme.warn;
+                    tooltip: "Worth reading the downside before enabling";
+                }
+            }
+        }
+        if root.expanded: VerticalLayout {
+            padding-left: root.body-indent;
+            padding-top: 4px;
+            padding-bottom: 10px;
+            ExplainLine { label: "changes"; text: root.changes; label-width: root.label-width; }
+            ExplainLine { label: "benefit"; text: root.benefit; color: Theme.ok; label-width: root.label-width; }
+            ExplainLine { label: "downside"; text: root.downside; color: Theme.warn; label-width: root.label-width; }
+        }
+    }
+}

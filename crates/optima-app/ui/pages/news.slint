@@ -1,13 +1,30 @@
-// Placeholder for Views/NewsView.xaml: the page's agent replaces this file, keeping the names
-// `NewsState` and `NewsPage` (the contract is at the top of src/pages/mod.rs).
+// Views/NewsView.xaml: the official Critical Ops updates feed, filterable.
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
+import { PageTitle, PageSubtitle, LabelText } from "../components/text.slint";
+import { GlassPanel, GlassCard } from "../components/glass.slint";
+import { GhostButton } from "../components/buttons.slint";
+import { TextBox } from "../components/inputs.slint";
 import { ScrollView } from "../components/lists.slint";
+import { SectionHead } from "debug/parts.slint";
+
+// NewsEntryViewModel.
+export struct NewsCard {
+    title: string,
+    tag: string,
+    live: bool,
+    headlines: [string],
+    url: string,
+}
 
 export global NewsState {
     // On screen: the page is open and the window is showing (src/pages/news.rs sets it).
     in property <bool> on-screen;
+    in-out property <string> filter;
+    in property <string> status: "loading feed...";
+    in property <[NewsCard]> news;
+    callback filter-edited(string);
+    callback refresh();
+    callback open-notes(string);
 }
 
 export component NewsPage inherits ScrollView {
@@ -17,12 +34,80 @@ export component NewsPage inherits ScrollView {
         padding-right: Theme.page-pad-x;
         padding-top: Theme.page-pad-top;
         padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
+        max-width: 920px + 2 * Theme.page-pad-x;
         PageTitle { text: "News"; }
+        Rectangle { height: 4px; }
         PageSubtitle { text: "Official Critical Ops updates, scraped from criticalopsgame.com"; }
-        Section {
-            header: "NEWS";
-            ProseText { text: "coming in the port"; }
+        Rectangle { height: 14px; }
+
+        GlassPanel {
+            pad-left: 18px;
+            SectionHead {
+                header: "CRITICAL OPS NEWS";
+                TextBox {
+                    width: 180px;
+                    label: "Filter the feed (e.g. controls, map, clan)";
+                    text: NewsState.filter;
+                    edited(t) => { NewsState.filter-edited(t); }
+                }
+                GhostButton {
+                    text: "refresh";
+                    clicked => { NewsState.refresh(); }
+                }
+            }
+            if NewsState.status != "": LabelText { text: NewsState.status; }
+            VerticalLayout {
+                spacing: 10px;
+                for card in NewsState.news: GlassCard {
+                    HorizontalLayout {
+                        Text {
+                            text: card.title;
+                            font-family: Theme.font-body;
+                            font-size: Theme.size-title;
+                            font-weight: 600;
+                            color: Theme.text;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { width: 10px; }
+                        Text {
+                            text: card.tag;
+                            font-family: Theme.font-body;
+                            font-size: Theme.size-micro;
+                            color: card.live ? Theme.ok : Theme.warn;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { width: 10px; }
+                        VerticalLayout {
+                            alignment: center;
+                            GhostButton {
+                                text: "full notes";
+                                tooltip: "Opens the official patch notes in your browser";
+                                clicked => { NewsState.open-notes(card.url); }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 8px;
+                        for headline in card.headlines: HorizontalLayout {
+                            padding-top: 1px;
+                            padding-bottom: 1px;
+                            Rectangle {
+                                width: 14px;
+                                Rectangle {
+                                    x: 1px;
+                                    width: 4px;
+                                    height: 4px;
+                                    border-radius: 2px;
+                                    background: Theme.accent;
+                                }
+                            }
+                            LabelText { text: headline; horizontal-stretch: 1; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
         }
     }
 }

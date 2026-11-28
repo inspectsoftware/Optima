@@ -1,0 +1,72 @@
+// Small pieces the DEBUG, NEWS, UPDATES, LEGAL and DEVELOPER pages share, made of the component
+// library's parts only.
+import { Theme } from "../../components/theme.slint";
+import { SectionHeader, ProseText, SelectableText } from "../../components/text.slint";
+import { ScrollView } from "../../components/lists.slint";
+
+// The header line of a Section whose tag holds controls (a HeaderedContentControl.Tag with
+// buttons): put it first in a `GlassPanel { pad-left: 18px; }`, the controls as its children.
+export component SectionHead inherits HorizontalLayout {
+    in property <string> header;
+    spacing: 8px;
+    padding-bottom: 10px;
+    SectionHeader { text: root.header; horizontal-stretch: 1; }
+    @children
+}
+
+// Style Leader: an empty stretch between a label and its value, 16 px at least.
+export component Leader inherits Rectangle {
+    horizontal-stretch: 1;
+    min-width: 16px;
+}
+
+// A Border with a 2 px edge on its left and 10,2 padding: a fix, a note.
+export component EdgeNote inherits Rectangle {
+    in property <brush> edge: Theme.warn;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    min-width: lay.min-width;
+    preferred-width: lay.preferred-width;
+    Rectangle { x: 0; width: 2px; background: root.edge; }
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        spacing: 8px;
+        @children
+    }
+}
+
+// A read-only text that can be selected, in a box of at most `max` height that scrolls past it
+// (a SelectableText TextBox with MaxHeight and its own scroll bar).
+export component CappedText {
+    in property <string> text;
+    in property <length> max: 260px;
+    in property <string> font-family: Theme.font-mono;
+    in property <length> font-size: Theme.size-micro;
+    horizontal-stretch: 1;
+    height: min(root.max, t.preferred-height);
+    ScrollView {
+        t := SelectableText {
+            text: root.text;
+            font-family: root.font-family;
+            font-size: root.font-size;
+        }
+    }
+}
+
+// The deep well around a long read-only text (LICENSE, THIRD-PARTY NOTICES, the detection rules).
+export component TextWell inherits Rectangle {
+    in property <string> text;
+    in property <length> max: 260px;
+    background: Theme.deep;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 12px;
+        CappedText { text: root.text; max: root.max; }
+    }
+}

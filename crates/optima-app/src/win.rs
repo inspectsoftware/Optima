@@ -279,6 +279,31 @@ pub fn save_file_dialog(owner: Option<HWND>, file_name: &str, filter: &[(&str, &
     Some(std::path::PathBuf::from(String::from_utf16_lossy(&buffer[..end])))
 }
 
+/// OpenFileDialog: the file picked, or none when the user cancelled. `filter` as for `save_file_dialog`.
+pub fn open_file_dialog(owner: Option<HWND>, filter: &[(&str, &str)]) -> Option<std::path::PathBuf> {
+    use windows::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
+    let mut buffer = [0u16; 1024];
+    let mut filters: Vec<u16> = Vec::new();
+    for (name, pattern) in filter {
+        filters.extend(name.encode_utf16().chain([0]).chain(pattern.encode_utf16()).chain([0]));
+    }
+    filters.push(0);
+    let mut dialog = OPENFILENAMEW {
+        lStructSize: size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: owner.unwrap_or_default(),
+        lpstrFilter: windows::core::PCWSTR(filters.as_ptr()),
+        lpstrFile: windows::core::PWSTR(buffer.as_mut_ptr()),
+        nMaxFile: buffer.len() as u32,
+        Flags: OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST,
+        ..Default::default()
+    };
+    if !unsafe { GetOpenFileNameW(&mut dialog) }.as_bool() {
+        return None;
+    }
+    let end = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
+    Some(std::path::PathBuf::from(String::from_utf16_lossy(&buffer[..end])))
+}
+
 pub enum SetupStart {
     /// The administrator prompt was answered No (ERROR_CANCELLED).
     Declined,

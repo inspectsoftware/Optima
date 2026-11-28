@@ -1,0 +1,152 @@
+// Views/DebugTabs/GuideTab.xaml: one discrete place that explains every error code and its fix.
+import { Theme, Motion } from "../../components/theme.slint";
+import { GlassPanel, FocusRing } from "../../components/glass.slint";
+import { GhostButton } from "../../components/buttons.slint";
+import { TextBox } from "../../components/inputs.slint";
+import { Icon, Icons } from "../../components/icons.slint";
+import { ScrollView } from "../../components/lists.slint";
+import { LabelText, MicroText, SelectableText } from "../../components/text.slint";
+import { DebugState, DebugGuideRow } from "state.slint";
+import { SectionHead } from "parts.slint";
+
+// An Expander whose header is the code in its well, the title and a copy button.
+component GuideEntry {
+    in property <DebugGuideRow> entry;
+    property <bool> expanded;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: lay.min-height;
+    preferred-height: lay.preferred-height;
+    min-width: lay.min-width;
+
+    lay := VerticalLayout {
+        padding-bottom: 6px;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            head := Rectangle {
+                accessible-role: button;
+                accessible-label: root.entry.code + " " + root.entry.title;
+                accessible-expandable: true;
+                accessible-expanded: root.expanded;
+                accessible-action-default => { root.expanded = !root.expanded; }
+                min-width: hl.min-width;
+                min-height: hl.min-height;
+                preferred-width: hl.preferred-width;
+                hl := HorizontalLayout {
+                    padding-top: 3px;
+                    padding-bottom: 3px;
+                    spacing: 6px;
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        symbol: Icons.chevron-right;
+                        size: 13px;
+                        color: root.expanded || hta.has-hover ? Theme.accent : Theme.text-muted;
+                        transform-rotation: root.expanded ? 90deg : 0deg;
+                        transform-origin: { x: self.width / 2, y: self.height / 2 };
+                        animate transform-rotation { duration: Motion.move; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+                    }
+                    Rectangle {
+                        background: Theme.deep;
+                        border-width: 1px;
+                        border-color: Theme.hairline;
+                        width: code.preferred-width + 12px;
+                        height: code.preferred-height + 4px;
+                        y: (parent.height - self.height) / 2;
+                        code := Text {
+                            text: root.entry.code;
+                            font-family: Theme.font-body;
+                            font-size: Theme.size-micro;
+                            color: Theme.accent;
+                        }
+                    }
+                    Rectangle { width: 4px; }
+                    LabelText { text: root.entry.title; vertical-alignment: center; }
+                }
+                if hfs.has-focus && hfs.by-keyboard: FocusRing {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                }
+                hfs := FocusScope {
+                    property <bool> by-keyboard;
+                    focus-gained(reason) => { self.by-keyboard = reason == FocusReason.tab-navigation; }
+                    focus-lost(reason) => { self.by-keyboard = false; }
+                    key-pressed(event) => {
+                        if (event.text == " " || event.text == Key.Return) {
+                            if (!event.repeat) {
+                                root.expanded = !root.expanded;
+                            }
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    hta := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { root.expanded = !root.expanded; }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                GhostButton {
+                    text: "copy";
+                    tooltip: "Copy this entry as text";
+                    clicked => { DebugState.copy-error(root.entry.code); }
+                }
+            }
+        }
+        // Selectable text: any part can be highlighted and copied.
+        if root.expanded: VerticalLayout {
+            padding-left: 31px;
+            padding-top: 6px;
+            padding-bottom: 2px;
+            SelectableText { text: root.entry.what; }
+            Rectangle { height: 4px; }
+            SelectableText { text: "Why: " + root.entry.why; }
+            VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 2px;
+                MicroText { text: "HOW TO FIX"; color: Theme.accent; }
+            }
+            for fix in root.entry.fixes: VerticalLayout {
+                padding-top: 1px;
+                padding-bottom: 1px;
+                SelectableText { text: "- " + fix; }
+            }
+        }
+    }
+}
+
+export component GuideTab inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+
+        GlassPanel {
+            pad-left: 18px;
+            SectionHead {
+                header: "ERROR GUIDE";
+                MicroText { text: DebugState.guide-status; color: Theme.ok; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 6px;
+                LabelText { text: "filter"; vertical-alignment: center; }
+                TextBox {
+                    min-width: 220px;
+                    max-width: 360px;
+                    label: "Filter by code, title or description";
+                    text: DebugState.guide-search;
+                    edited(t) => { DebugState.guide-search-edited(t); }
+                }
+            }
+            Rectangle { height: 10px; }
+            for entry in DebugState.guide: GuideEntry { entry: entry; }
+        }
+    }
+}

@@ -1,29 +1,50 @@
-// Placeholder for Views/DebugView.xaml: the page's agent replaces this file, keeping the names
-// `DebugState` and `DebugPage` (the contract is at the top of src/pages/mod.rs).
+// Views/DebugView.xaml: everything for finding out what went wrong, in one place. The tabs are a
+// strip of chips over one stretching row; only the open tab's body is there, and the log's list
+// gets a bounded viewport (it must, to stay virtual).
 import { Theme } from "../components/theme.slint";
-import { PageTitle, PageSubtitle, ProseText } from "../components/text.slint";
-import { Section } from "../components/glass.slint";
-import { ScrollView } from "../components/lists.slint";
+import { PageTitle, PageSubtitle } from "../components/text.slint";
+import { TabStrip } from "../components/inputs.slint";
+import { LogStream } from "../shell/log-stream.slint";
+import { DebugState } from "debug/state.slint";
+import { IssuesTab } from "debug/issues.slint";
+import { ChecksTab } from "debug/checks.slint";
+import { CrashesTab } from "debug/crashes.slint";
+import { GuideTab } from "debug/guide.slint";
 
-export global DebugState {
-    // On screen: the page is open and the window is showing (src/pages/debug.rs sets it).
-    in property <bool> on-screen;
-}
+export { DebugState, DebugRepair, DebugIssue, DebugHistoryRow, DebugIgnoredRow, DebugCheckRow, DebugCrashRow, DebugGuideRow } from "debug/state.slint";
 
-export component DebugPage inherits ScrollView {
+export component DebugPage {
     VerticalLayout {
-        alignment: start;
-        padding-left: Theme.page-pad-x;
-        padding-right: Theme.page-pad-x;
-        padding-top: Theme.page-pad-top;
-        padding-bottom: Theme.page-pad-bottom;
-        spacing: Theme.section-gap;
-        PageTitle { text: "Debug"; }
-        PageSubtitle { text: "What went wrong, why, and how to put it right · Alt+F9 floats the log over the game"; }
-        // DEBUG's Log tab reuses the console's live log: `LogStream { }` from ../shell/log-stream.slint.
-        Section {
-            header: "DEBUG";
-            ProseText { text: "coming in the port"; }
+        VerticalLayout {
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-top: Theme.page-pad-top;
+            PageTitle { text: "Debug"; }
+            Rectangle { height: 4px; }
+            PageSubtitle { text: "What went wrong, why, and how to put it right · Alt+F9 floats the log over the game"; }
+            Rectangle { height: 10px; }
         }
+        HorizontalLayout {
+            padding-left: Theme.page-pad-x;
+            padding-right: Theme.page-pad-x;
+            padding-bottom: 10px;
+            TabStrip {
+                tabs: [DebugState.issues-label, "CHECKS", "LOG", "CRASHES", "ERROR GUIDE"];
+                tooltips: [
+                    "What is wrong right now, found by Optima: each with what it means and how to put it right",
+                    "Is this PC set up to run the game: each check with its reason and its fix",
+                    "Everything Optima did, newest at the bottom. Click a line for its full error",
+                    "Bundles saved when the game ended badly",
+                    "What every error code means and how to fix it",
+                ];
+                current <=> DebugState.tab;
+                chose(i) => { DebugState.tab-chosen(i); }
+            }
+        }
+        if DebugState.tab == 0: IssuesTab { vertical-stretch: 1; }
+        if DebugState.tab == 1: ChecksTab { vertical-stretch: 1; }
+        if DebugState.tab == 2: LogStream { vertical-stretch: 1; }
+        if DebugState.tab == 3: CrashesTab { vertical-stretch: 1; }
+        if DebugState.tab == 4: GuideTab { vertical-stretch: 1; }
     }
 }

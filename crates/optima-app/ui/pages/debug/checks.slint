@@ -1,0 +1,173 @@
+// Views/DebugTabs/ChecksTab.xaml: the environment checks, each with its reason and its fix, and the
+// tools for putting things right by hand.
+import { Theme } from "../../components/theme.slint";
+import { GlassPanel } from "../../components/glass.slint";
+import { SecondaryButton, GhostButton } from "../../components/buttons.slint";
+import { Expander } from "../../components/inputs.slint";
+import { ScrollView } from "../../components/lists.slint";
+import { AsciiSpinner } from "../../components/feedback.slint";
+import { Badge, LabelText, ValueText, MicroText, ProseText } from "../../components/text.slint";
+import { DebugState } from "state.slint";
+import { SectionHead, Leader, EdgeNote } from "parts.slint";
+
+export component ChecksTab inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-left: Theme.page-pad-x;
+        padding-right: Theme.page-pad-x;
+        padding-bottom: Theme.page-pad-bottom;
+        spacing: Theme.section-gap;
+
+        GlassPanel {
+            pad-left: 18px;
+            SectionHead {
+                header: "CHECKS";
+                if DebugState.checks-running: VerticalLayout {
+                    alignment: center;
+                    AsciiSpinner { }
+                }
+                // Its own button, never part of "run all": the kernel trace needs administrator rights.
+                MicroText { text: DebugState.latency-status; vertical-alignment: center; }
+                if DebugState.latency-scanning: VerticalLayout {
+                    alignment: center;
+                    AsciiSpinner { }
+                }
+                GhostButton {
+                    text: "driver latency (10s)";
+                    tooltip: "Records every driver's DPCs and ISRs for 10 seconds and names the ones that hold the processor longest. Needs administrator rights; close the game first.";
+                    clicked => { DebugState.scan-latency(); }
+                }
+                SecondaryButton {
+                    text: "run all";
+                    clicked => { DebugState.run-all(); }
+                }
+            }
+
+            for result in DebugState.results: VerticalLayout {
+                padding-top: 3px;
+                padding-bottom: 3px;
+                HorizontalLayout {
+                    HorizontalLayout {
+                        min-width: 52px;
+                        alignment: start;
+                        Badge {
+                            text: DebugState.status-tag(result.status);
+                            kind: DebugState.status-color(result.status);
+                        }
+                    }
+                    Rectangle { width: 10px; }
+                    ValueText { text: result.name; vertical-alignment: center; }
+                    Leader { }
+                    Text {
+                        text: result.reason;
+                        font-family: Theme.font-prose;
+                        font-size: Theme.size-micro;
+                        color: Theme.text-muted;
+                        overflow: elide;
+                        max-width: 440px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+                if result.status == 1 || result.status == 2: HorizontalLayout {
+                    padding-top: 4px;
+                    padding-bottom: 2px;
+                    alignment: start;
+                    EdgeNote {
+                        ProseText { text: result.fix; color: Theme.warn; max-width: 720px; }
+                    }
+                }
+                if result.details != "": HorizontalLayout {
+                    padding-left: 24px;
+                    padding-bottom: 4px;
+                    Expander {
+                        header: "details";
+                        MicroText {
+                            text: result.details;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                            overflow: clip;
+                        }
+                    }
+                }
+            }
+
+            if DebugState.checks-running: HorizontalLayout {
+                padding-top: 6px;
+                alignment: start;
+                AsciiSpinner { }
+            }
+
+            if DebugState.summary != "": VerticalLayout {
+                padding-top: 12px;
+                ValueText { text: DebugState.summary; }
+            }
+        }
+
+        // The by-hand tools: what used to be a REPAIR section on a page of its own.
+        GlassPanel {
+            pad-left: 18px;
+            SectionHead {
+                header: "TOOLS";
+                GhostButton {
+                    text: "run setup wizard again";
+                    clicked => { DebugState.rerun-setup(); }
+                }
+            }
+            HorizontalLayout {
+                max-width: 720px;
+                padding-bottom: 8px;
+                LabelText { text: "Google Play Games heartbeat"; vertical-alignment: center; }
+                Leader { }
+                ValueText { text: DebugState.heartbeat; vertical-alignment: center; }
+                Rectangle { width: 8px; }
+                GhostButton {
+                    text: "refresh";
+                    clicked => { DebugState.refresh-heartbeat(); }
+                }
+            }
+            FlexboxLayout {
+                spacing-horizontal: 8px;
+                spacing-vertical: 8px;
+                SecondaryButton {
+                    text: "restart Google Play Games cleanly";
+                    tooltip: "Stops the platform's own processes in order and relaunches it";
+                    clicked => { DebugState.restart-platform(); }
+                }
+                SecondaryButton {
+                    text: "re-detect installation";
+                    tooltip: "Searches for Google Play Games and Critical Ops again (for moved installs)";
+                    clicked => { DebugState.redetect(); }
+                }
+                SecondaryButton {
+                    text: "graphics settings";
+                    clicked => { DebugState.open-graphics-settings(); }
+                }
+                SecondaryButton {
+                    text: "installed apps";
+                    clicked => { DebugState.open-apps-settings(); }
+                }
+                SecondaryButton {
+                    text: "restore settings backups";
+                    tooltip: "Puts back the previous saved generation of Optima's own settings files";
+                    clicked => { DebugState.restore-backups(); }
+                }
+                SecondaryButton {
+                    text: "create support archive";
+                    tooltip: "Redacted zip: logs, check results, newest crash bundle, settings";
+                    clicked => { DebugState.support-archive(); }
+                }
+            }
+            if DebugState.repair-status != "": VerticalLayout {
+                padding-top: 12px;
+                ValueText {
+                    text: DebugState.repair-status;
+                    color: Theme.ok;
+                    wrap: word-wrap;
+                    overflow: clip;
+                    max-width: 760px;
+                }
+            }
+        }
+    }
+}

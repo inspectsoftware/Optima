@@ -1,30 +1,139 @@
-// Placeholder for Views/DiscordPresenceWindow as an overlay: its agent replaces this file. Keep the names
-// `DiscordPresenceDialog` (state) and `DiscordPresenceDialogView` (the view): ui/shell/dialog-layer.slint shows the view
-// for the key "discord-presence", and src/dialogs.rs opens it with `dialogs::show("discord-presence", ...)`.
-// Answers: -1 (closed).
+// Views/DiscordPresenceWindow as an overlay: which facts the Discord card carries, field by field,
+// with the three presets as starting points. It edits a working copy (src/pages/settings.rs), so
+// Cancel and the close button leave the stored choice alone. Opened with
+// `dialogs::show_with("discord-presence", ...)`. Answers: 1 use these fields, 0 cancel, -1 closed.
 import { Theme } from "../components/theme.slint";
-import { GhostButton } from "../components/buttons.slint";
-import { ProseText } from "../components/text.slint";
+import { GhostButton, PrimaryButton, ChipButton } from "../components/buttons.slint";
+import { LabelText, MicroText } from "../components/text.slint";
+import { CheckBox, ComboBox } from "../components/inputs.slint";
 import { DialogFrame, Dialogs } from "../shell/dialog-frame.slint";
 
 export global DiscordPresenceDialog {
-    in-out property <string> note;
+    in-out property <bool> name;
+    in-out property <bool> rank;
+    in-out property <bool> emblem;
+    in-out property <bool> record;
+    in-out property <bool> rating;
+    in-out property <bool> timer;
+    in-out property <int> status-index: 1;
+    // The live line: the only place the chosen field set is spelled out.
+    in property <string> summary;
+    callback changed();
+    // 0 Minimal, 1 Standard, 2 Full.
+    callback preset(int);
+}
+
+component Field inherits CheckBox {
+    toggled => { DiscordPresenceDialog.changed(); }
 }
 
 export component DiscordPresenceDialogView inherits DialogFrame {
-    Text {
-        text: "Discord presence";
-        font-family: Theme.font-body;
-        font-size: Theme.size-title;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-    Rectangle { height: 10px; }
-    ProseText { text: "coming in the port"; }
-    HorizontalLayout {
-        padding-top: 18px;
-        alignment: end;
-        GhostButton { text: "Close"; clicked => { Dialogs.answer(-1); } }
+    kicker: "OPTIMA · DISCORD CARD";
+    card-width: 620px;
+    cancel-answer: 0;
+    default-answer: 1;
+
+    // Esc and Enter from inside the content (a box or the list has the focus).
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                Dialogs.answer(0);
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                Dialogs.answer(1);
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            Text {
+                text: "What the Discord card shows";
+                font-family: Theme.font-body;
+                font-size: Theme.size-title;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 6px; }
+            MicroText {
+                text: "Every friend who sees the activity sees these fields, so this is a privacy choice as much as a cosmetic one. Start from a preset, then tick exactly what you want - a card carrying nothing but the game name is fine too.";
+                wrap: word-wrap;
+                overflow: clip;
+            }
+            HorizontalLayout {
+                padding-top: 12px;
+                alignment: start;
+                spacing: 8px;
+                ChipButton {
+                    text: "Minimal";
+                    tooltip: "The game and the session timer only";
+                    clicked => { DiscordPresenceDialog.preset(0); }
+                }
+                ChipButton {
+                    text: "Standard (name + rank)";
+                    tooltip: "Adds your name, rank, emblem and ranked record";
+                    clicked => { DiscordPresenceDialog.preset(1); }
+                }
+                ChipButton {
+                    text: "Full (adds rating)";
+                    tooltip: "Standard plus your ranked rating";
+                    clicked => { DiscordPresenceDialog.preset(2); }
+                }
+            }
+            HorizontalLayout {
+                padding-top: 14px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    padding-top: 4px;
+                    spacing: 8px;
+                    Field { text: "your in-game name"; checked <=> DiscordPresenceDialog.name; }
+                    Field { text: "rank tier and division"; checked <=> DiscordPresenceDialog.rank; }
+                    Field { text: "rank emblem beside the artwork"; checked <=> DiscordPresenceDialog.emblem; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    padding-top: 4px;
+                    spacing: 8px;
+                    Field { text: "ranked win-loss record"; checked <=> DiscordPresenceDialog.record; }
+                    Field { text: "ranked rating (MMR)"; checked <=> DiscordPresenceDialog.rating; }
+                    Field { text: "session timer"; checked <=> DiscordPresenceDialog.timer; }
+                }
+            }
+            HorizontalLayout {
+                padding-top: 16px;
+                alignment: start;
+                LabelText { width: 150px; text: "status line"; vertical-alignment: center; }
+                ComboBox {
+                    width: 250px;
+                    label: "status line";
+                    model: ["the app name only", "what you are doing", "the live status"];
+                    current-index <=> DiscordPresenceDialog.status-index;
+                    selected => { DiscordPresenceDialog.changed(); }
+                }
+            }
+            Rectangle { height: 12px; }
+            MicroText {
+                text: DiscordPresenceDialog.summary;
+                color: Theme.accent;
+                wrap: word-wrap;
+                overflow: clip;
+            }
+            HorizontalLayout {
+                padding-top: 16px;
+                alignment: end;
+                spacing: 8px;
+                GhostButton {
+                    text: "Cancel";
+                    min-width: 90px;
+                    clicked => { Dialogs.answer(0); }
+                }
+                PrimaryButton {
+                    text: "Use these fields";
+                    min-width: 170px;
+                    clicked => { Dialogs.answer(1); }
+                }
+            }
+        }
     }
 }
