@@ -1,7 +1,7 @@
 //! The live dashboard feed (HardwareMonitor.cs): one sample a second while someone can see it.
 //! Processor load from GetSystemTimes, memory, the GPU through NVML (load, memory, temperature,
 //! clock) or the GPU Engine counters (load only), and the game's own processor and memory use.
-//! CPU temperature and AMD/Intel GPU temperature are not read (0.9.0 dropped LibreHardwareMonitor).
+//! CPU temperature and AMD/Intel GPU temperature are not read (1.0.0 dropped LibreHardwareMonitor).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

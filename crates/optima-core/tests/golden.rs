@@ -267,7 +267,7 @@ fn the_sessions_pdf_is_written_as_0_8_8_writes_it() {
     same(&simple_pdf::<&str>(&[], "Optima sessions"), &golden("simple-pdf-empty.pdf"), "simple-pdf-empty.pdf");
 }
 /// The Boost recovery journals, as 0.8.8's JsonStore wrote them (written by 0.8.8's own types): a
-/// 0.8.8 crash is read and put back by 0.9.0, and what 0.9.0 writes 0.8.8 reads back the same.
+/// 0.8.8 crash is read and put back by 1.0.0, and what 1.0.0 writes 0.8.8 reads back the same.
 #[test]
 fn the_boost_journals_round_trip_as_0_8_8_writes_them() {
     use optima_core::abstractions::{CoreParkingSnapshot, PowerFloorSnapshot};

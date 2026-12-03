@@ -1,4 +1,4 @@
-//! One log line with everything it carried (LogRecord.cs). 0.9.0 writes the log as one JSON object
+//! One log line with everything it carried (LogRecord.cs). 1.0.0 writes the log as one JSON object
 //! per line, as `tracing-subscriber`'s JSON formatter writes it with the event's fields flattened:
 //!
 //! `{"timestamp":"2026-11-13T13:55:42.066859Z","level":"INFO","target":"optima_app::launch","message":"Launch started","code":"launch-start","profile":"Default"}`

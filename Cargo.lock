@@ -3302,7 +3302,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "optima-app"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "indexmap",
  "optima-core",
@@ -3317,7 +3317,7 @@ dependencies = [
 
 [[package]]
 name = "optima-core"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "indexmap",
@@ -3334,7 +3334,7 @@ dependencies = [
 
 [[package]]
 name = "optima-helper"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "indexmap",
  "optima-core",
@@ -3349,7 +3349,7 @@ dependencies = [
 
 [[package]]
 name = "optima-sign"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "optima-core",
@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "optima-win"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "indexmap",

@@ -4,6 +4,29 @@ Newest build first. This file ships next to Optima.exe and is rendered by the UP
 page in the app, so keep the format: one `## date - title` heading per build, `-` bullets
 under it, plain text, no em dashes.
 
+## 2026-12-03 - 1.0.0: Optima, rebuilt from the ground up
+
+- Optima 1.0.0 is a complete rewrite. Every page, every Boost switch, the virtual display, Sessions, Health, Discord and the updater were written again in Rust with a new native interface, and everything you had in 0.8.8 is still there.
+- Your settings, profiles, sessions and statistics carry over. Install over 0.8.8 and Optima picks up where it left off.
+- SPEED, measured on the same laptop against 0.8.8:
+- The window is on screen in under 50 milliseconds, down from about 3 seconds.
+- At idle Optima uses about 66 MB of memory, down from 210 to 265 MB, and about 40 MB of it is its own, down from 145 to 225 MB.
+- It holds about 490 Windows handles, down from 1,500 to 1,950.
+- The setup is 12.8 MB, down from 56.1 MB. Installed, Optima is 33 MB in 11 files, down from 163 MB in 301 files.
+- No .NET runtime, no WPF and no WebView: Optima.exe and its helper are plain native programs.
+- On processors with four threads or fewer, Animations "Auto" now keeps the interface still, and pointer movement is handled about 30 times a second instead of on every event, so the interface takes less from the game on low-end PCs.
+- VIRTUAL DISPLAY:
+- On Windows 10 the virtual monitor no longer stays on the desktop after Install driver. 0.8.8 used a pnputil option that only exists on Windows 11.
+- Cancelling a launch or closing Optima now stops the virtual display at once, instead of leaving it on until the next start.
+- The driver's settings file is read whether it was saved as UTF-8 or UTF-16 and is saved back the same way. The backup Optima makes before a change is put back byte for byte.
+- DEFENDER:
+- When Microsoft Defender's real-time protection is on, Optima says so once at launch: Optima might not work as intended while it is on. The notice has a button that opens Windows Security, where Optima's folder can be added as an exclusion.
+- HEALTH:
+- Log rules run on a faster matcher. A pattern written or edited by hand can no longer use look-around, such as (?=...), or backreferences, such as \1. The built-in rules never did.
+- FIXES:
+- The helper no longer races Optima when both close at the same time.
+- The Setup Wizard no longer opens twice.
+
 ## 2026-11-01 - 0.8.8: custom resolution without the virtual display
 
 - New on the Display page: "Custom resolution". A separate window sets your own monitor to a resolution such as 1920 x 1440, and the virtual display is not used.

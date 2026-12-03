@@ -7,7 +7,7 @@
 //! set knows every fault, so the promise is not that every fault is recognised but that no error
 //! goes by unlisted.
 //!
-//! 0.8.8 matched the start of each message's template. 0.9.0 matches a stable `code` field
+//! 0.8.8 matched the start of each message's template. 1.0.0 matches a stable `code` field
 //! instead, so rewording a message never breaks a rule. `RULES` is the list of codes the app's log
 //! calls must write, and where each one is written.
 
@@ -53,13 +53,13 @@ pub const RULES: &[LogRule] = &[
     rule("unhandled-ui-exception", "OPTIMA_CRASHED", IssueSeverity::Critical, false,
         "App.xaml.cs:667 \"Unhandled UI exception\" (a failure on the UI thread)"),
     rule("unhandled-exception", "OPTIMA_CRASHED", IssueSeverity::Critical, false,
-        "App.xaml.cs:107 \"Unhandled AppDomain exception\" (0.9.0: the panic hook)"),
+        "App.xaml.cs:107 \"Unhandled AppDomain exception\" (1.0.0: the panic hook)"),
     rule("previous-run-fatal", "PREVIOUS_RUN_CRASHED", IssueSeverity::Error, false,
         "App.xaml.cs:450 \"The previous run of Optima ended on a fatal error at {At}, on {Origin}: {Summary}\""),
     rule("previous-run-unclean", "UNCLEAN_EXIT", IssueSeverity::Note, false,
         "App.xaml.cs:455 \"The previous run of Optima ({Version}, started {StartedAt}) did not shut down normally\""),
     rule("background-task-failed", "BACKGROUND_TASK_FAILED", IssueSeverity::Error, true,
-        "App.xaml.cs:111 \"Unobserved task exception\" (0.9.0: a worker thread's failure)"),
+        "App.xaml.cs:111 \"Unobserved task exception\" (1.0.0: a worker thread's failure)"),
     rule("restore-step-failed", "RESTORE_STEP_FAILED", IssueSeverity::Error, false,
         "Recovery/RecoveryService.cs:176 \"Failed restoring {What}, continuing with remaining restore steps\""),
     rule("emergency-restore-failed", "RESTORE_STEP_FAILED", IssueSeverity::Error, false,
@@ -75,7 +75,7 @@ pub const RULES: &[LogRule] = &[
     rule("session-task-faulted", "UNEXPECTED", IssueSeverity::Error, true,
         "App/ViewModels/PlayViewModel.cs:409 \"Session task faulted\""),
     rule("detection-pattern", "DETECTION_PATTERN_UNSUPPORTED", IssueSeverity::Warning, false,
-        "detection::engine rule_pattern / rule_patterns (new in 0.9.0, already written): a detection.json pattern Rust regex cannot compile"),
+        "detection::engine rule_pattern / rule_patterns (new in 1.0.0, already written): a detection.json pattern Rust regex cannot compile"),
 ];
 
 /// Codes whose weight is not the weight of the line that reported them. A power plan the PC

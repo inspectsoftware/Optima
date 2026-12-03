@@ -71,7 +71,7 @@ pub fn load_readout(m: &HardwareMetrics) -> LoadReadout {
         cpu_text: format!("{:.0}%", m.cpu_utilization_percent),
         gpu_text: format!("{:.0}%", m.gpu_utilization_percent),
         ram_text: format!("{:.1} / {:.0} GB", m.ram_used_bytes as f64 / GB, m.ram_total_bytes as f64 / GB),
-        // 0.9.0 reads the temperature of NVIDIA cards only (no LibreHardwareMonitor).
+        // 1.0.0 reads the temperature of NVIDIA cards only (no LibreHardwareMonitor).
         gpu_temp_text: m.gpu_temperature_celsius.map_or_else(|| "not available".to_string(), |t| format!("{t:.0}°C")),
         game_load_text: parts.join(" · "),
     }

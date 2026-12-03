@@ -15,7 +15,7 @@
 //!   kernel runs its frames ahead of other programs' work. It belongs to the process and outlives
 //!   the game, so it has boost-gpu-priority.json.
 //!
-//! Every ledger keeps 0.8.8's file name and JSON shape: a crash under 0.8.8 is put back by 0.9.0.
+//! Every ledger keeps 0.8.8's file name and JSON shape: a crash under 0.8.8 is put back by 1.0.0.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
