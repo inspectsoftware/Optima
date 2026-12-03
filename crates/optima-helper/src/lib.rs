@@ -4,7 +4,7 @@
 //! driver and exits. It never shows UI.
 //!
 //! Tests that would change this PC or need administrator rights (devices, drivers, registry, BCD,
-//! Windows features, the standby list, ETW sessions, the Shield) are `#[ignore]`: run them only on
+//! Windows features, the standby list, ETW sessions) are `#[ignore]`: run them only on
 //! purpose, elevated.
 #![cfg(windows)]
 
@@ -29,8 +29,8 @@ use optima_core::health::exception::ExceptionDetail;
 use optima_core::ipc::{IpcCommand, IpcEnvelope, IpcResponse};
 use pipe::AppPipe;
 
-/// The folder this exe runs from: where the Shield, the `drivers` folder and every INF the helper
-/// will install must be.
+/// The folder this exe runs from: where the `drivers` folder and every INF the helper will install
+/// must be.
 pub fn exe_dir() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(Into::into)).unwrap_or_default()
 }

@@ -34,10 +34,6 @@ pub struct BotLinkClaimRequest {
     /// The tracker webhook the app copied out of Discord, for match and rank posts after linking.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub webhook_url: Option<String>,
-    /// This PC's protected play key (base64 SubjectPublicKeyInfo, ECDSA P-256), as Optima Shield
-    /// prints it. The code proves the Discord identity, so this is the one moment a key can be bound.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub device_public_key: Option<String>,
 }
 
 /// The bot's answer to a claim: whether the link was written, and what to tell the user.
@@ -61,8 +57,6 @@ pub struct BotLinkStatusResponse {
     pub player_name: Option<String>,
     pub account_id: Option<i64>,
     pub linked_at: Option<Stamp>,
-    /// Whether the link carries a device key, so Settings can say when a relink is needed.
-    pub protection_ready: bool,
 }
 
 /// The tracker test: the bot draws a sample report and delivers it to this webhook.
@@ -133,7 +127,6 @@ impl<'a> BotLinkClient<'a> {
         account_id: i64,
         in_game_name: &str,
         webhook_url: Option<&str>,
-        device_public_key: Option<&str>,
     ) -> BotLinkCallResult<BotLinkClaimResponse> {
         let body = BotLinkClaimRequest {
             code: code.into(),
@@ -141,7 +134,6 @@ impl<'a> BotLinkClient<'a> {
             in_game_name: in_game_name.into(),
             client_version: crate::updates::current_version().three(),
             webhook_url: webhook_url.map(String::from),
-            device_public_key: device_public_key.map(String::from),
         };
         self.post(base_url, "v1/link/claim", &body)
     }
@@ -333,7 +325,7 @@ mod tests {
     #[test]
     fn a_claim_puts_the_whole_contract_on_the_wire() {
         let fake = Fake::answering(200, LINKED_JSON);
-        let result = BotLinkClient::new(&fake).claim("http://127.0.0.1:5099/", "OPT-7F3KQ", 246001782, "woozy", Some(WEBHOOK), None);
+        let result = BotLinkClient::new(&fake).claim("http://127.0.0.1:5099/", "OPT-7F3KQ", 246001782, "woozy", Some(WEBHOOK));
 
         assert_eq!(fake.last_url().unwrap(), "http://127.0.0.1:5099/v1/link/claim");
         let body = fake.last_body().unwrap();
@@ -356,7 +348,7 @@ mod tests {
         // Linking without tracking is the default, and the bot's request shape has to stay compatible
         // with an app that never sets the field.
         let fake = Fake::answering(200, LINKED_JSON);
-        BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None, None);
+        BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None);
         assert!(!fake.last_body().unwrap().contains("webhookUrl"));
     }
 
@@ -364,7 +356,7 @@ mod tests {
     fn a_refused_claim_arrives_as_a_payload_the_ui_can_show() {
         // The bot answers a refused code with 200 and ok:false: the two "ok" flags mean different things.
         let fake = Fake::answering(200, REFUSED_JSON);
-        let result = BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-ZZZZZ", 246001782, "woozy", None, None);
+        let result = BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-ZZZZZ", 246001782, "woozy", None);
         assert!(result.ok);
         let value = result.value.unwrap();
         assert!(!value.ok);
@@ -419,7 +411,7 @@ mod tests {
         // The bot is not running yet, or the address in Settings is stale: the message says both.
         let fake = Fake::always_throws();
         let client = BotLinkClient::new(&fake);
-        let claim = client.claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None, None);
+        let claim = client.claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None);
         let status = client.status("http://127.0.0.1:5099", 246001782);
 
         assert!(!claim.ok);
@@ -433,7 +425,7 @@ mod tests {
     #[test]
     fn an_unreachable_host_is_not_told_about_the_community_bot() {
         let fake = Fake::always_throws();
-        let claim = BotLinkClient::new(&fake).claim("https://bot.example", "OPT-7F3KQ", 246001782, "woozy", None, None);
+        let claim = BotLinkClient::new(&fake).claim("https://bot.example", "OPT-7F3KQ", 246001782, "woozy", None);
         assert!(!claim.ok);
         assert!(claim.message.contains("Nothing answered at https://bot.example"));
         assert!(!claim.message.contains(DEFAULT_BASE_URL));
@@ -458,16 +450,9 @@ mod tests {
     #[test]
     fn an_empty_answer_still_says_what_the_status_was() {
         let fake = Fake::answering(500, "");
-        let result = BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None, None);
+        let result = BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None);
         assert!(!result.ok);
         assert!(result.message.contains("HTTP 500"));
-    }
-
-    #[test]
-    fn a_claim_carries_the_device_key_when_there_is_one() {
-        let fake = Fake::answering(200, LINKED_JSON);
-        BotLinkClient::new(&fake).claim("http://127.0.0.1:5099", "OPT-7F3KQ", 246001782, "woozy", None, Some("a2V5"));
-        assert!(fake.last_body().unwrap().contains(r#""devicePublicKey":"a2V5""#));
     }
 
     #[test]
@@ -496,16 +481,6 @@ mod tests {
         ] {
             assert_eq!(link_code::normalize(typed).as_deref(), expected, "{typed:?}");
         }
-    }
-
-    #[test]
-    fn the_helper_is_asked_to_start_the_module_by_name() {
-        use crate::ipc::{IpcCommand, IpcRequest};
-        let request = IpcRequest::new(IpcCommand::LaunchShield).arg("mode", "play");
-        let json = String::from_utf8(crate::json::to_compact(&request)).unwrap();
-        assert!(json.contains(r#""command":"LaunchShield""#), "{json}");
-        let back: IpcRequest = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.command, IpcCommand::LaunchShield);
     }
 
     #[test]

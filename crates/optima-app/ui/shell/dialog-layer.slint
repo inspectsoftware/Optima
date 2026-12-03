@@ -3,7 +3,6 @@
 import { Dialogs } from "dialog-frame.slint";
 import { GlassDialogView } from "glass-dialog.slint";
 import { DriverExitDialogView } from "../dialogs/driver-exit.slint";
-import { ProtectedPlayDialogView } from "../dialogs/protected-play.slint";
 import { DiscordLinkDialogView } from "../dialogs/discord-link.slint";
 import { DiscordPresenceDialogView } from "../dialogs/discord-presence.slint";
 import { CustomResolutionDialogView } from "../dialogs/custom-resolution.slint";
@@ -13,7 +12,6 @@ import { PlayGuideDialogView } from "../dialogs/play-guide.slint";
 export component DialogLayer {
     if Dialogs.open == "glass": GlassDialogView { width: root.width; height: root.height; }
     if Dialogs.open == "driver-exit": DriverExitDialogView { width: root.width; height: root.height; }
-    if Dialogs.open == "protected-play": ProtectedPlayDialogView { width: root.width; height: root.height; }
     if Dialogs.open == "discord-link": DiscordLinkDialogView { width: root.width; height: root.height; }
     if Dialogs.open == "discord-presence": DiscordPresenceDialogView { width: root.width; height: root.height; }
     if Dialogs.open == "custom-resolution": CustomResolutionDialogView { width: root.width; height: root.height; }

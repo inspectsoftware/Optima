@@ -32,7 +32,6 @@ stj_enum! {
         StartStandbyCleaner,
         StopStandbyCleaner,
         PurgeStandbyList,
-        LaunchShield,
         RunLatencyScan,
         Shutdown,
     }

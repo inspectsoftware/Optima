@@ -2,17 +2,13 @@
 //! anything privileged runs; the checks and their refusal texts are the contract with the app.
 
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
 use std::io::Write;
-use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use indexmap::IndexMap;
 use regex::Regex;
-use sha2::{Digest, Sha256};
 use tracing::info;
 
 use optima_core::configuration::driver_settings::DEFAULT_XML;
@@ -34,9 +30,6 @@ pub type Publish = Arc<dyn Fn(IpcEvent) + Send + Sync>;
 const ALLOWED_VDD_PIPE: &str = "MTTVirtualDisplayPipe";
 const ALLOWED_VDD_COMMANDS: [&str; 1] = ["RELOAD_DRIVER"];
 const ALLOWED_WINDOWS_FEATURES: [&str; 2] = ["HypervisorPlatform", "VirtualMachinePlatform"];
-
-/// The Shield's SHA-256, baked in by build.rs from vendor/shield; absent in a build from source.
-const SHIELD_SHA256: Option<&str> = option_env!("OPTIMA_SHIELD_SHA256");
 
 static SAFE_INSTANCE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9\\&_.{}\-]+$").unwrap());
 static SAFE_INF_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[A-Za-z0-9_.\-]+\.inf$").unwrap());
@@ -274,7 +267,7 @@ fn delete_staged_driver_packages(inf_name: &str) -> Result<i32> {
 
 pub struct CommandExecutor {
     publish: Publish,
-    /// The helper's own folder: the Shield, the `drivers` folder, and the only place an INF may be.
+    /// The helper's own folder: the `drivers` folder, and the only place an INF may be.
     base_dir: PathBuf,
     etw: Option<EtwFrametimeCollector>,
     standby_cleaner: Option<StandbyListCleaner>,
@@ -515,8 +508,6 @@ impl CommandExecutor {
                 Err(e) => refuse(format!("The standby list could not be purged: {e}")),
             },
 
-            IpcCommand::LaunchShield => self.launch_shield(arg("mode"), SHIELD_SHA256),
-
             IpcCommand::EnableWindowsFeature => {
                 let Some(feature) = arg("feature").filter(|f| ALLOWED_WINDOWS_FEATURES.iter().any(|a| text::eq_ignore_case(a, f))) else {
                     return refuse("The feature name is not on the allowed list.");
@@ -593,39 +584,6 @@ impl CommandExecutor {
             info!("Tweak '{tweak_id}': {} = {}", tweak_catalog::value_key(value), data.as_deref().unwrap_or("<deleted>"));
         }
         done(&[])
-    }
-
-    /// Starts the protection module with this helper's rights. The only thing a caller chooses is the
-    /// mode. The file is the one beside this helper, and only when it is the file this build was made
-    /// with. It is held open, without write sharing, from the hash to the start, so the file that runs
-    /// is the file that was checked.
-    fn launch_shield(&self, mode: Option<&str>, expected: Option<&str>) -> Answer {
-        let Some(mode) = mode.filter(|m| matches!(*m, "play" | "watch")) else {
-            return refuse("Invalid mode.");
-        };
-        let Some(expected) = expected.filter(|e| !e.is_empty()) else {
-            return refuse("This build of Optima has no protection module.");
-        };
-        let path = self.base_dir.join("Optima.Shield.exe");
-        let started = (|| -> std::io::Result<bool> {
-            const FILE_SHARE_READ: u32 = 1;
-            let mut exe = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&path)?;
-            let mut hasher = Sha256::new();
-            std::io::copy(&mut exe, &mut hasher)?;
-            let actual: String = hasher.finalize().iter().map(|b| format!("{b:02X}")).collect();
-            if !actual.eq_ignore_ascii_case(expected) {
-                return Ok(false);
-            }
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            std::process::Command::new(&path).arg(format!("mode={mode}")).current_dir(&self.base_dir).creation_flags(CREATE_NO_WINDOW).spawn()?;
-            drop(exe);
-            Ok(true)
-        })();
-        match started {
-            Ok(true) => done(&[]),
-            Ok(false) => refuse("Optima Shield is not the file this version of Optima was built with."),
-            Err(e) => refuse(format!("Optima Shield could not be started: {e}")),
-        }
     }
 
     fn is_acceptable_inf_path(&self, path: &str) -> bool {

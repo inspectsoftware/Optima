@@ -19,7 +19,6 @@ use optima_core::health::{HealthLaunchSupport, IssueEngine, IssueStateFile, Repa
 use optima_core::launch::*;
 use optima_core::models::{AppSettings, LaunchKind, LaunchProfile};
 use optima_core::monitoring::{GamePresence, GamePresenceService};
-use optima_core::protection::ShieldLoader;
 use optima_core::recovery::{DEFAULT_RETRY_DELAY, RecoveryService as Recovery};
 use optima_core::session_store::SqliteSessionStore;
 use optima_core::stats::{CopsApiClient, FetchProfile, SessionStatsEnricher};
@@ -128,7 +127,6 @@ pub struct AppContext {
     pub extras: Arc<GameExtrasService>,
     pub wifi: Arc<WifiScanService>,
     pub standby_cleaner: Arc<StandbyCleanerService>,
-    pub shield: Arc<ShieldLoader>,
     pub enricher: Arc<SessionStatsEnricher>,
 
     pub issues: Arc<IssueEngine>,
@@ -144,15 +142,9 @@ pub struct AppContext {
     pub stopping: Cancel,
 }
 
-/// Where Optima.exe is: the helper, the Shield and the driver folder sit beside it.
+/// Where Optima.exe is: the helper and the driver folder sit beside it.
 pub fn app_directory() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default()
-}
-
-/// The real per-user folder, whatever folder this run was told to use: the Shield module looks
-/// there itself (AppServices.cs).
-fn real_data_directory() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Optima")
 }
 
 impl AppContext {
@@ -344,15 +336,6 @@ impl AppContext {
         );
         let wifi = Arc::new(WifiScanService::new(wifi_pause, presence.clone(), boost_settings(), WIFI_SCAN_INTERVAL));
         let standby_cleaner = Arc::new(StandbyCleanerService::new(elevation.clone(), presence.clone(), boost_settings()));
-        let shield = Arc::new(ShieldLoader::new(
-            elevation.clone(),
-            &app_directory(),
-            &real_data_directory(),
-            Box::new(crate::services::run_shield),
-            Box::new(crate::win::account_is_administrator),
-            Box::new(optima_core::json::unix_ticks_now),
-            crate::services::shield_bundled(),
-        ));
         // The automatic enrichment and the Sessions page's refresh resolve the player the same way.
         let fetch: FetchProfile<'static> = Box::new(|ign, account_id, _cancel| {
             let lookup = CopsApiClient::new(optima_core::net::shared()).lookup_player(ign, account_id);
@@ -436,7 +419,6 @@ impl AppContext {
             extras,
             wifi,
             standby_cleaner,
-            shield,
             enricher,
             issues,
             repairs,

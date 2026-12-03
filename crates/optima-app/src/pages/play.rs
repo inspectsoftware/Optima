@@ -455,36 +455,8 @@ fn start_play(unattended: bool) {
     if state(&ui).get_latency_scanning() {
         return;
     }
-    let ready = with(|p| {
-        if p.active {
-            return None;
-        }
-        let profile = p.selected.clone()?;
-        Some((p.shell.clone(), profile))
-    })
-    .flatten();
-    let Some((shell, profile)) = ready else { return };
-
-    let can_prompt_disclosure = !unattended
-        && shell.status.detected_platform.lock().unwrap().is_some()
-        && shell.status.detected_game.lock().unwrap().is_some()
-        && !shell.ctx.orchestrator.is_session_active()
-        && shell.ctx.shield.installed()
-        && shell.ctx.shield.needs_disclosure();
-
-    if can_prompt_disclosure {
-        let shield = shell.ctx.shield.clone();
-        dialogs::show("protected-play", move |ans| {
-            if ans == 1
-                && let Err(e) = shield.accept_disclosure()
-            {
-                tracing::warn!(error = %e, "Recording protected-play disclosure acceptance failed");
-            }
-            launch_session(profile, unattended);
-        });
-    } else {
-        launch_session(profile, unattended);
-    }
+    let Some(profile) = with(|p| if p.active { None } else { p.selected.clone() }).flatten() else { return };
+    launch_session(profile, unattended);
 }
 
 fn launch_session(profile: LaunchProfile, unattended: bool) {
@@ -531,18 +503,13 @@ fn launch_session(profile: LaunchProfile, unattended: bool) {
 
     shell.background(
         move |ctx| {
-            if has_install && !ctx.orchestrator.is_session_active() {
-                if !unattended
-                    && let Some(cap) = &ctx.capture
-                {
-                    let cap = cap.clone();
-                    std::thread::spawn(move || cap.ensure_helper());
-                }
-                let shield = ctx.shield.clone();
-                let stop = ctx.stopping.clone();
-                std::thread::spawn(move || {
-                    let _ = shield.start("play", true, &stop);
-                });
+            if has_install
+                && !ctx.orchestrator.is_session_active()
+                && !unattended
+                && let Some(cap) = &ctx.capture
+            {
+                let cap = cap.clone();
+                std::thread::spawn(move || cap.ensure_helper());
             }
             {
                 let cleaner = ctx.standby_cleaner.clone();

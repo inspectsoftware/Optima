@@ -25,7 +25,7 @@ fn the_live_bot_reports_an_unknown_account_as_unlinked() {
 #[test]
 #[ignore = "calls the live OptimaBot; run with --ignored"]
 fn the_live_bot_refuses_a_spent_code_with_a_message() {
-    let answer = client().claim(DEFAULT_BASE_URL, "OPT-ZZZZZ", 1, "live-test", None, None);
+    let answer = client().claim(DEFAULT_BASE_URL, "OPT-ZZZZZ", 1, "live-test", None);
     assert!(answer.ok, "{}", answer.message);
     let claim = answer.value.unwrap();
     assert!(!claim.ok);

@@ -70,8 +70,6 @@ pub const RULES: &[LogRule] = &[
         "Configuration/JsonStore.cs:210 \"Corrupt JSON at {Path}; renaming aside and using defaults\" (configuration::store)"),
     rule("helper-missing", "HELPER_MISSING", IssueSeverity::Error, false,
         "Platform.Windows/Elevation/ElevationBrokerClient.cs:99 \"Elevated helper not found at {Path}\""),
-    rule("shield-missing", "SHIELD_MISSING", IssueSeverity::Error, false,
-        "Protection/ShieldLoader.cs:156 \"Optima Shield is missing from {Path}\""),
     rule("session-failed-unexpectedly", "UNEXPECTED", IssueSeverity::Error, true,
         "Launch/LaunchOrchestrator.cs:374 \"Unexpected session failure during {Phase}\""),
     rule("session-task-faulted", "UNEXPECTED", IssueSeverity::Error, true,
@@ -313,7 +311,6 @@ mod tests {
             (LogLevel::Error, "settings-corrupt", "SETTINGS_CORRUPT", IssueSeverity::Error),
             (LogLevel::Warn, "settings-recovered", "SETTINGS_RECOVERED", IssueSeverity::Note),
             (LogLevel::Error, "helper-missing", "HELPER_MISSING", IssueSeverity::Error),
-            (LogLevel::Error, "shield-missing", "SHIELD_MISSING", IssueSeverity::Error),
             (LogLevel::Warn, "detection-pattern", "DETECTION_PATTERN_UNSUPPORTED", IssueSeverity::Warning),
         ] {
             let m = classify(&line(level, "whatever the message says", code, None, PAGE)).unwrap();

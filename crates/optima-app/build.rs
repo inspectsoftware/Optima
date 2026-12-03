@@ -1,7 +1,4 @@
 fn main() {
-    // Recompile when publish.ps1 toggles whether Optima.Shield.exe ships alongside Optima.exe.
-    println!("cargo:rerun-if-env-changed=OPTIMA_SHIELD_BUNDLED");
-
     // The component gallery (examples/gallery.rs includes it from OUT_DIR); compiling it here also
     // checks every component in ui/components on each build.
     let manifest = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("run by cargo"));

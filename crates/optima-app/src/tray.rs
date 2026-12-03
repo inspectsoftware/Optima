@@ -246,19 +246,6 @@ fn with_shell(f: impl FnOnce(&mut Shell)) {
     });
 }
 
-/// The line shown when the pointer rests on the icon.
-pub fn set_tip(tip: &str) {
-    with_shell(|shell| {
-        shell.tip = tip.to_string();
-        let mut nid = icon_data(shell.hwnd);
-        nid.uFlags = NIF_TIP;
-        fill(&mut nid.szTip, tip);
-        unsafe {
-            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
-        }
-    });
-}
-
 /// A balloon from the icon, for when the window is hidden and there is nowhere else to say it.
 /// The caller keeps it for moments worth interrupting for, never while a game is on screen.
 pub fn show_balloon(title: &str, text: &str) {
@@ -388,7 +375,7 @@ mod tests {
     #[test]
     fn fixed_fields_keep_their_terminator() {
         let mut field = [0u16; 8];
-        fill(&mut field, "Optima · Shield running");
+        fill(&mut field, "Optima · in a session");
         assert_eq!(String::from_utf16_lossy(&field[..7]), "Optima ");
         assert_eq!(field[7], 0);
     }

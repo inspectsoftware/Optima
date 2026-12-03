@@ -328,21 +328,6 @@ begin
            mbInformation, MB_OK);
 end;
 
-// Optima Shield runs beside Optima while a session is up. Before its file is replaced or removed
-// it is asked to send its final report and exit. It would also exit by itself a few seconds after
-// Optima is gone; asking makes the wait short and the session's end clean.
-procedure StopShield(Dir: String);
-var
-  Code: Integer;
-  Exe: String;
-begin
-  if Dir = '' then
-    Exit;
-  Exe := AddBackslash(Dir) + 'Optima.Shield.exe';
-  if FileExists(Exe) then
-    Exec(Exe, '--stop', Dir, SW_HIDE, ewWaitUntilTerminated, Code);
-end;
-
 // The copy 0.7.5 and earlier installed for one person, in that person's own folder.
 //
 // It is removed as that person and not as the administrator this setup runs as. The two are
@@ -364,8 +349,6 @@ begin
   Script :=
     '$d = Join-Path $env:LOCALAPPDATA ''Programs\Optima''; ' +
     'if (Test-Path -LiteralPath (Join-Path $d ''Optima.exe'')) { ' +
-      '$s = Join-Path $d ''Optima.Shield.exe''; ' +
-      'if (Test-Path -LiteralPath $s) { Start-Process -FilePath $s -ArgumentList ''--stop'' -WindowStyle Hidden -Wait }; ' +
       'Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue; ' +
       'foreach ($f in ''Programs'', ''Desktop'') { ' +
         'Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath($f)) ''Optima.lnk'') -Force -ErrorAction SilentlyContinue }; ' +
@@ -393,7 +376,6 @@ begin
   if (Dir <> '') and (CompareText(Dir, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0)
      and FileExists(AddBackslash(Dir) + 'Optima.exe') then
   begin
-    StopShield(Dir);
     DelTree(Dir, True, True, True);
     Log('Removed the earlier all-users copy in ' + Dir + '.');
   end;
@@ -441,14 +423,12 @@ begin
     Result := 'Optima is still running. Close it (also from the tray), then run this setup again.';
     Exit;
   end;
-  StopShield(PreviousInstallDir());
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
-    StopShield(ExpandConstant('{app}'));
     if AutostartPointsAtThisInstall() then
       RegDeleteValue(HKEY_CURRENT_USER, RunKey, AutostartValueName);
   end;

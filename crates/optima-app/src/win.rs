@@ -7,7 +7,6 @@ use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandl
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWMWINDOWATTRIBUTE, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, ScreenToClient};
-use windows::Win32::Security::*;
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
@@ -168,35 +167,6 @@ pub fn local_offset(unix_ticks: i64) -> i32 {
     ((local - ticks) as f64 / 600_000_000.0).round() as i32
 }
 
-/// ShieldProcess.AccountIsAdministrator: this account can approve an administrator prompt itself.
-/// Its everyday token carries the Administrators group, enabled or marked "deny only".
-pub fn account_is_administrator() -> bool {
-    let mut admins = [0u8; 68]; // SECURITY_MAX_SID_SIZE
-    let mut size = admins.len() as u32;
-    let admins = PSID(admins.as_mut_ptr().cast());
-    unsafe {
-        if CreateWellKnownSid(WinBuiltinAdministratorsSid, None, Some(admins), &mut size).is_err() {
-            return false;
-        }
-        let mut token = HANDLE::default();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
-            return false;
-        }
-        let mut len = 0u32;
-        let _ = GetTokenInformation(token, TokenGroups, None, 0, &mut len);
-        let mut buffer = vec![0u64; (len as usize).div_ceil(8)];
-        let read = GetTokenInformation(token, TokenGroups, Some(buffer.as_mut_ptr().cast()), len, &mut len).is_ok();
-        let found = read && {
-            let groups = &*(buffer.as_ptr() as *const TOKEN_GROUPS);
-            std::slice::from_raw_parts(groups.Groups.as_ptr(), groups.GroupCount as usize).iter().any(|g| {
-                EqualSid(g.Sid, admins).is_ok() && g.Attributes & (SE_GROUP_ENABLED | SE_GROUP_USE_FOR_DENY_ONLY) != 0
-            })
-        };
-        let _ = CloseHandle(token);
-        found
-    }
-}
-
 /// A stock message box, for the moments there is no window of our own to say it in.
 pub fn message_box(text: &str, error: bool) {
     let flags = if error { MB_OK | MB_ICONERROR } else { MB_OK | MB_ICONWARNING };
@@ -338,9 +308,6 @@ pub fn run_elevated_setup(setup: &std::path::Path, arguments: &str) -> Result<()
     }
 }
 
-const SE_GROUP_ENABLED: u32 = 0x4;
-const SE_GROUP_USE_FOR_DENY_ONLY: u32 = 0x10;
-
 const MUTEX_NAME: &str = "Local\\Optima.SingleInstance";
 const ACTIVATE_EVENT_NAME: &str = "Local\\Optima.SingleInstance.Activate";
 
@@ -415,11 +382,5 @@ mod tests {
     fn the_offset_is_whole_minutes_and_within_a_day() {
         let offset = local_offset(optima_core::json::unix_ticks_now());
         assert!((-14 * 60..=14 * 60).contains(&offset), "{offset}");
-    }
-
-    #[test]
-    fn the_account_check_answers_without_failing() {
-        // Either answer is right on some PC; the call itself must not fail or hang.
-        let _ = account_is_administrator();
     }
 }

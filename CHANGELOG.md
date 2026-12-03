@@ -344,8 +344,6 @@ under it, plain text, no em dashes.
 - The EXPLORE page.
 - The DIAGNOSTICS and LOGS pages, which are one page now: DEBUG.
 - The enable, disable, preset and custom buttons on the Display page.
-- NOT IN THIS RELEASE:
-- Protected play (Optima Shield) is not part of 0.8.0. Entries below that mention it describe work that is not shipped yet.
 
 ## 2026-10-09 - Indev: Optima moves
 
@@ -358,10 +356,6 @@ under it, plain text, no em dashes.
 - The splash and the BOOST dial move on the same curve as everything else. The dial's segments no longer overshoot when they lock in.
 - Settings, Appearance: "animations" is a choice of three now: as Windows says, always on, off. Your old setting is carried over. Nothing is animated while a game is running or while Optima is in the background, as before.
 - With one of Optima's own dialogs open, the dialog and its backdrop move too. They used to be frozen.
-
-## 2026-10-09 - Indev: the "protected play" row is gone from Settings
-
-- Removed: the "protected play" row under DISCORD in Settings, in every build.
 
 ## 2026-10-09 - Indev: an X in the account switcher
 
@@ -390,7 +384,7 @@ under it, plain text, no em dashes.
 - Update is refused while Critical Ops is running: closing Optima would end your session.
 - The UPDATES page has "check now". Settings, under GENERAL, has the switch that turns the check at start off.
 - Changed: Optima contacts GitHub again, for this and nothing else. The list on the Legal page and in the README says so.
-- For whoever releases it: installer.ps1 -Release builds the setup without Optima Shield, signs it, and stops when the signing key is not on the machine. The .sig file goes on the release beside the setup.
+- For whoever releases it: installer.ps1 -Release builds the setup, signs it, and stops when the signing key is not on the machine. The .sig file goes on the release beside the setup.
 
 ## 2026-10-09 - Indev: Optima installs to Program Files
 
@@ -400,11 +394,6 @@ under it, plain text, no em dashes.
 - Starting at sign-in is no longer a box in the setup. It is the switch in Settings and in the first-run wizard, as before. An existing entry is pointed at the new folder the first time Optima starts.
 - Optima is never started with administrator rights by its setup.
 - The setup no longer closes a running Optima by itself. It waits a few seconds for it to close and says so when it does not.
-
-## 2026-10-09 - Indev: a build without Optima Shield says nothing about it
-
-- A build made without Optima Shield no longer has a "protected play" row in Settings, and never shows the "What protected play does" screen at PLAY, also on a PC that was linked under an earlier build. Linking a Discord account works as before.
-- For whoever builds it: publish.ps1 and installer.ps1 take -NoShield, which leaves the module out of the payload even when it is in vendor\shield.
 
 ## 2026-10-09 - Indev: the Discord card no longer offers an fps line
 
@@ -444,54 +433,9 @@ under it, plain text, no em dashes.
 - The setup only clears an install folder that holds Optima.
 - Building a dev payload no longer closes the installed Optima.
 
-## 2026-10-08 - Indev: protected play keeps trying, and says when it is not running
+## 2026-10-08 - Indev: longer link codes
 
-- Fixed: when OptimaBot could not be reached as a session began, Optima Shield gave up after three tries. The session stayed unprotected under a message that said it would resume. Shield now keeps asking for as long as Optima runs, and starts reporting as soon as the bot answers.
-- Fixed: one lost report could be recorded as a gap in a session. Reports now keep their pace whatever happened to the one before.
-- New: if Optima Shield is not running during a session and starting it once more did not help, Optima says so, once, in the window or from the tray.
-- A reason left behind by an earlier session, such as "OptimaBot did not answer", is no longer shown as this session's.
-- The "What protected play does" screen at PLAY now comes before the administrator prompt, and only for a launch you started yourself.
-- Fixed: a link that succeeded could lose its enrolment on this PC when the check right after it did not get through.
-- A PC whose clock is wrong is told so when a session cannot start, instead of being told to update or link again.
-- Pressing PLAY no longer waits on Shield being started.
-
-## 2026-10-08 - Indev: what protected play does, on one screen, before it runs
-
-- New: a screen called "What protected play does". It says what Optima Shield is, what it looks at, what it sends, what it never does and who sees what. You read it before you link a PC, and the "I have read this" button works once you have scrolled to the end.
-- Optima Shield does not start on a PC whose player has not read the current text. When a later version looks at more, the screen comes back at the next PLAY with what changed, and Shield waits until it was read. Nothing shows it in the background.
-- Linking a PC turns protected play on, so declining the screen is not linking.
-- The Settings page and the README say the same things in fewer words, and the README no longer says that Optima sends the reports itself.
-- The tray icon's tip reads "Optima · Shield running" while Shield is running.
-- If security software removes Optima Shield, Optima says so: on the Settings page, and as an issue with what to do (restore the file, or reinstall).
-- Installing over a running session, and uninstalling, ask Shield to send its last report and exit first.
-
-## 2026-10-08 - Indev: protected play moves into Optima Shield
-
-- Changed: protected play is now done by Optima Shield, a separate program installed beside Optima.exe. Optima starts it when you press PLAY and when watch mode finds the game running, and it stops when Optima closes. Optima itself no longer signs or sends the reports.
-- Optima Shield is closed source and is not in Optima's public repository. A build of Optima made from source has no Shield, runs without protected play, and the Settings page says so.
-- With administrator rights Shield covers more. PLAY asks for them in the same single prompt Optima already uses for frametime capture and the memory cleaner. Say no, or use a Windows account that is not an administrator, and Shield still runs: the session is recorded as reduced coverage. Nothing asks twice, and nothing asks in the background.
-- Only a linked PC runs Shield. An account linked with an earlier build has to be linked once more from this PC: run /link in Discord and press "link account" in Settings.
-- The Settings page, under DISCORD, shows what protected play is doing right now: protected with full or reduced coverage, not protected and why, or not running.
-- What Shield sends in this build, about every 10 seconds while it runs: your Critical Ops account id, its own version, the Windows build number, whether it has administrator rights, and that it is running. No check looks at the PC yet.
 - Link codes of up to 8 characters are accepted.
-- Not changed: a session that is not protected still runs. Optima does not hold the game back or close it.
-
-## 2026-10-08 - Indev: protected play is always on
-
-- Changed: protected play is no longer a setting. The checkbox on the Settings page is gone and every session Optima runs is reported to OptimaBot. Being checked is part of using Optima, not something each player decides.
-- The Settings page, under DISCORD, still says what is sent: your Critical Ops account id, the Optima version and a signed report every 10 seconds while a session runs. It also says whether this PC is enrolled.
-- An account that is not linked, or was linked before protected play, cannot be reported yet. Each of its sessions says so when it starts, with what to do: run /link in Discord and press "link account" in Settings.
-- Not changed: a session that cannot be reported still runs. Optima does not hold the game back or close it.
-
-## 2026-10-08 - Indev: protected play, part 1: a session a tournament can check
-
-- New: protected play, on the Settings page under DISCORD, off unless you turn it on. While a session started by Optima runs, Optima sends OptimaBot a signed report every 10 seconds. A tournament organizer reads the record with /verify in Discord, and you read your own with /protected.
-- A record says who played, when and for how long, whether the reports ever stopped, and whether Optima was closed while the game was still running. Reports that stop for more than 30 seconds count as a gap.
-- What it does not say yet: this build has no sensors that look for cheats. A record from it attests that Optima was running and reporting for the whole session, and the record itself says "presence only". The sensors come in the next builds and report through the same session.
-- The reports are signed with a key that is made on this PC when you link your account and never leaves it. An account linked before this build has to be linked once more, from the PC that plays: run /link in Discord and press "link account" again.
-- A session that could not be protected says so at once, in the window or from the tray, with the reason: the account is not linked, this PC is not enrolled, or OptimaBot did not answer. The game is never held back or closed over it.
-- What is sent while it is on: your Critical Ops account id, the Optima version and the reports. Nothing is sent while it is off.
-- Needs an OptimaBot that knows protected play. With an older bot a session reports itself as not protected.
 
 ## 2026-10-06 - Indev: lighter beside the game, and pages that open at once
 

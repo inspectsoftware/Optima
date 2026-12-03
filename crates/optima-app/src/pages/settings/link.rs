@@ -20,7 +20,6 @@ struct LinkSession {
     account_id: Option<i64>,
     in_game_name: String,
     webhook: Option<String>,
-    device_key: Option<String>,
     claiming: bool,
     result: Option<BotLinkClaimResponse>,
 }
@@ -75,12 +74,12 @@ fn claim() {
         d.set_claiming(true);
         d.set_link_enabled(false);
         d.set_status_text("Asking OptimaBot…".into());
-        Some((shell, s.base_url.clone(), s.account_id, s.in_game_name.clone(), s.webhook.clone(), s.device_key.clone(), normalized))
+        Some((shell, s.base_url.clone(), s.account_id, s.in_game_name.clone(), s.webhook.clone(), normalized))
     });
-    let Some((shell, base_url, account_id, ign, webhook, device_key, code)) = args else { return };
+    let Some((shell, base_url, account_id, ign, webhook, code)) = args else { return };
 
     shell.background(
-        move |_ctx| BotLinkClient::new(optima_core::net::shared()).claim(&base_url, &code, account_id.unwrap_or(0), &ign, webhook.as_deref(), device_key.as_deref()),
+        move |_ctx| BotLinkClient::new(optima_core::net::shared()).claim(&base_url, &code, account_id.unwrap_or(0), &ign, webhook.as_deref()),
         move |ui, result| {
             let d = ui.global::<DiscordLinkDialog>();
             LINK.with(|s| s.borrow_mut().claiming = false);
@@ -127,118 +126,83 @@ pub fn start_link(
     let base_bg = base_url.clone();
 
     shell.background(
-        move |ctx| {
-            let status: Option<BotLinkStatusResponse> = tracked_id.and_then(|id| {
-                let lookup = BotLinkClient::new(optima_core::net::shared()).status(&base_bg, id);
-                if lookup.ok { lookup.value } else { None }
-            });
-            let device_key = ctx.shield.public_key();
-            (status, device_key)
+        move |_ctx| -> Option<BotLinkStatusResponse> {
+            let lookup = BotLinkClient::new(optima_core::net::shared()).status(&base_bg, tracked_id?);
+            if lookup.ok { lookup.value } else { None }
         },
-        move |_ui, (status, device_key)| {
-            let has_device_key = device_key.is_some();
-            let open_dialog = move || {
-                let base_for_answer = base_url.clone();
-                let webhook_for_answer = webhook.clone();
-                let device_for_answer = device_key.clone();
+        move |_ui, status| {
+            let base_for_answer = base_url.clone();
+            let webhook_for_answer = webhook.clone();
 
-                let setup_ign = ign.clone();
-                let setup_webhook = webhook.clone();
-                let setup_base = base_url.clone();
-                let setup_device = device_key.clone();
-                let setup_status = status.clone();
+            let setup_ign = ign.clone();
+            let setup_webhook = webhook.clone();
+            let setup_base = base_url.clone();
+            let setup_status = status.clone();
 
-                dialogs::show_with(
-                    "discord-link",
-                    move |ui| {
-                        LINK.with(|s| {
-                            let mut s = s.borrow_mut();
-                            s.base_url = setup_base;
-                            s.account_id = tracked_id;
-                            s.in_game_name = setup_ign.clone();
-                            s.webhook = setup_webhook.clone();
-                            s.device_key = setup_device;
-                            s.claiming = false;
-                            s.result = None;
-                        });
-                        let d = ui.global::<DiscordLinkDialog>();
-                        d.set_code(SharedString::new());
-                        d.set_claiming(false);
-                        d.set_tracker_text(model::link_tracker_text(setup_webhook.is_some()).into());
-                        d.set_identity_text(model::link_identity_text(tracked_id, &setup_ign).into());
-                        if let Some(st) = setup_status.filter(|st| st.linked) {
-                            let player = st.player_name.as_deref().unwrap_or_default();
-                            let tag = st.discord_tag.as_deref().unwrap_or_default();
-                            d.set_status_text(model::already_linked_text(player, tag).into());
-                            d.set_copy_visible(true);
-                            d.set_link_enabled(true);
-                        } else if tracked_id.is_none() && setup_ign.is_empty() {
-                            d.set_status_text(SharedString::new());
-                            d.set_copy_visible(false);
-                            d.set_link_enabled(false);
-                        } else {
-                            d.set_status_text(SharedString::new());
-                            d.set_copy_visible(false);
-                            d.set_link_enabled(true);
-                        }
-                    },
-                    move |answer| {
-                        if answer != 1 {
-                            return;
-                        }
-                        let Some(shell) = crate::shell::get() else { return };
-                        let Some(claim) = LINK.with(|s| s.borrow_mut().result.take()) else { return };
-                        let tag = claim.discord_tag.clone().unwrap_or_default();
-                        let player = claim.player_name.clone().unwrap_or_default();
-                        let linked_at = claim.linked_at.clone();
-                        let linked_id = claim.account_id;
-                        let webhook_str = webhook_for_answer.clone().unwrap_or_default();
-
-                        let base_bg = base_for_answer.clone();
-                        let webhook_bg = webhook_str.clone();
-                        let tag_bg = tag.clone();
-                        let player_bg = player.clone();
-
-                        shell.background(
-                            move |ctx| {
-                                let after = if device_for_answer.is_some() {
-                                    linked_id.map(|id| BotLinkClient::new(optima_core::net::shared()).status(&base_bg, id))
-                                } else {
-                                    None
-                                };
-                                let enrolled = matches!(&after, Some(r) if !r.ok || r.value.as_ref().is_some_and(|v| v.protection_ready));
-                                if enrolled && let Some(id) = linked_id {
-                                    if let Err(e) = ctx.shield.write_link(id, Some(&base_bg)) {
-                                        tracing::warn!(error = %e, "Writing shield-link.json failed");
-                                    }
-                                } else {
-                                    ctx.shield.remove_link();
-                                }
-                                let _ = ctx.settings.update(|s| AppSettings {
-                                    discord_bot_url: base_bg.clone(),
-                                    discord_bot_webhook_url: webhook_bg.clone(),
-                                    discord_bot_link_tag: tag_bg.clone(),
-                                    discord_bot_linked_player: player_bg.clone(),
-                                    discord_bot_linked_at: linked_at,
-                                    discord_bot_link_enrolled: enrolled,
-                                    ..s
-                                });
-                            },
-                            move |ui, ()| on_linked(ui, base_for_answer, webhook_str, tag, player),
-                        );
-                    },
-                );
-            };
-
-            if has_device_key {
-                dialogs::show("protected-play", move |ans| {
-                    if ans == 1 {
-                        open_dialog();
+            dialogs::show_with(
+                "discord-link",
+                move |ui| {
+                    LINK.with(|s| {
+                        let mut s = s.borrow_mut();
+                        s.base_url = setup_base;
+                        s.account_id = tracked_id;
+                        s.in_game_name = setup_ign.clone();
+                        s.webhook = setup_webhook.clone();
+                        s.claiming = false;
+                        s.result = None;
+                    });
+                    let d = ui.global::<DiscordLinkDialog>();
+                    d.set_code(SharedString::new());
+                    d.set_claiming(false);
+                    d.set_tracker_text(model::link_tracker_text(setup_webhook.is_some()).into());
+                    d.set_identity_text(model::link_identity_text(tracked_id, &setup_ign).into());
+                    if let Some(st) = setup_status.filter(|st| st.linked) {
+                        let player = st.player_name.as_deref().unwrap_or_default();
+                        let tag = st.discord_tag.as_deref().unwrap_or_default();
+                        d.set_status_text(model::already_linked_text(player, tag).into());
+                        d.set_copy_visible(true);
+                        d.set_link_enabled(true);
+                    } else if tracked_id.is_none() && setup_ign.is_empty() {
+                        d.set_status_text(SharedString::new());
+                        d.set_copy_visible(false);
+                        d.set_link_enabled(false);
+                    } else {
+                        d.set_status_text(SharedString::new());
+                        d.set_copy_visible(false);
+                        d.set_link_enabled(true);
                     }
-                });
-            } else {
-                open_dialog();
-            }
+                },
+                move |answer| {
+                    if answer != 1 {
+                        return;
+                    }
+                    let Some(shell) = crate::shell::get() else { return };
+                    let Some(claim) = LINK.with(|s| s.borrow_mut().result.take()) else { return };
+                    let tag = claim.discord_tag.clone().unwrap_or_default();
+                    let player = claim.player_name.clone().unwrap_or_default();
+                    let linked_at = claim.linked_at.clone();
+                    let webhook_str = webhook_for_answer.clone().unwrap_or_default();
+
+                    let base_bg = base_for_answer.clone();
+                    let webhook_bg = webhook_str.clone();
+                    let tag_bg = tag.clone();
+                    let player_bg = player.clone();
+
+                    shell.background(
+                        move |ctx| {
+                            let _ = ctx.settings.update(|s| AppSettings {
+                                discord_bot_url: base_bg.clone(),
+                                discord_bot_webhook_url: webhook_bg.clone(),
+                                discord_bot_link_tag: tag_bg.clone(),
+                                discord_bot_linked_player: player_bg.clone(),
+                                discord_bot_linked_at: linked_at,
+                                ..s
+                            });
+                        },
+                        move |ui, ()| on_linked(ui, base_for_answer, webhook_str, tag, player),
+                    );
+                },
+            );
         },
     );
     Ok(())

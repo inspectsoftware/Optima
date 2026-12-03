@@ -1,6 +1,6 @@
 //! The small services of Optima.App/Services: autostart, the player switcher, the Checks tab's
-//! by-hand tools (RepairService), the first-run fixes and the repair built on them, what the
-//! Shield loader asks of Windows, and the redacted archives (CrashExporter).
+//! by-hand tools (RepairService), the first-run fixes and the repair built on them, and the
+//! redacted archives (CrashExporter).
 
 use std::fs;
 use std::io;
@@ -560,44 +560,6 @@ impl RepairAction for EnableHypervisorRepair {
             RepairResult::new(RepairOutcome::Fixed, summary)
         })
     }
-}
-
-// ---------------------------------------------------------------------------------------------
-// ShieldProcess.cs: running the protected play module without a window.
-
-/// Runs Optima Shield with the arguments, without a window. With `wait` it returns what the
-/// module wrote once it exited (given six seconds); without, at once. None when it would not start.
-pub fn run_shield(exe: &Path, arguments: &str, wait: bool) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut command = std::process::Command::new(exe);
-    command.raw_arg(arguments).creation_flags(CREATE_NO_WINDOW);
-    if let Some(dir) = exe.parent() {
-        command.current_dir(dir);
-    }
-    if !wait {
-        return command.spawn().ok().map(|_| String::new());
-    }
-    let mut child = command.stdout(std::process::Stdio::piped()).spawn().ok()?;
-    let mut stdout = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = io::Read::read_to_string(&mut stdout, &mut text);
-        text
-    });
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => return Some(reader.join().unwrap_or_default()),
-            Ok(None) if std::time::Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(50)),
-            _ => return Some(String::new()),
-        }
-    }
-}
-
-/// Whether this build was made with the module beside it (publish sets OPTIMA_SHIELD_BUNDLED).
-pub fn shield_bundled() -> bool {
-    option_env!("OPTIMA_SHIELD_BUNDLED") == Some("true")
 }
 
 #[cfg(test)]

@@ -25,8 +25,6 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 regex.workspace = true
 # The ApplyTweakValues payload (a JSON object of strings), read as strictly as System.Text.Json did.
 serde_json.workspace = true
-# LaunchShield checks the Shield's SHA-256 against the one baked in at build time.
-sha2.workspace = true
 # Win32 calls. Each module adds the features it needs; keep the list sorted.
 windows = { workspace = true, features = [
     "Win32_Devices_DeviceAndDriverInstallation",
@@ -44,7 +42,6 @@ windows = { workspace = true, features = [
 ] }
 
 [build-dependencies]
-sha2.workspace = true
 # The requireAdministrator manifest and the version info, compiled with the SDK's rc.exe and linked
 # into the helper bin only (a lib test exe with that manifest could not start unelevated).
 winresource = "0.1"

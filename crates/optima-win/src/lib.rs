@@ -5,6 +5,7 @@
 //! `#[ignore]`: run them only on purpose.
 #![cfg(windows)]
 
+pub mod defender;
 pub mod driver;
 pub mod elevation;
 pub mod launchers;

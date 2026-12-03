@@ -5,17 +5,13 @@
 #
 # Stops any Optima processes running from the output folder, cleans stale payload files while
 # keeping Installers\ and Optima-Setup-*.exe intact, compiles optima-app and optima-helper with
-# Cargo, and lays down Optima.exe, Optima.Watchdog.exe, the bundled driver package, docs, and
-# (when present and not excluded with -NoShield) vendor\shield\Optima.Shield.exe.
+# Cargo, and lays down Optima.exe, Optima.Watchdog.exe, the bundled driver package and docs.
 
 param(
     [switch]$Run,
     [string]$Output = "publish",
     [string]$Runtime = "win-x64",
-    [string]$Configuration = "Release",
-    # Leave Optima Shield out of the payload even when vendor\shield has it. The app is then the
-    # same kind of build as one made from source: no protected play, and nothing in it says so.
-    [switch]$NoShield
+    [string]$Configuration = "Release"
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,7 +29,7 @@ $out = if ([System.IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path
 # says so, which is better than ending the installed copy's helper in the middle of a session.
 $outPrefix = $out.TrimEnd('\') + '\'
 $stopped = @()
-foreach ($name in @("Optima", "Optima.Watchdog", "Optima.Shield")) {
+foreach ($name in @("Optima", "Optima.Watchdog")) {
     foreach ($process in Get-Process -Name $name -ErrorAction SilentlyContinue) {
         $path = try { $process.Path } catch { $null }
         if (-not $path) {
@@ -86,12 +82,7 @@ if ((Test-Path $out) -and (Test-Path (Join-Path $out "Optima.exe"))) {
     }
 }
 
-$shieldSrc = Join-Path $root "vendor\shield\Optima.Shield.exe"
-$includeShield = (-not $NoShield) -and (Test-Path $shieldSrc)
 $profile = if ($Configuration -ieq "Debug") { "debug" } else { "release" }
-
-$prevShieldEnv = $env:OPTIMA_SHIELD_BUNDLED
-$env:OPTIMA_SHIELD_BUNDLED = if ($includeShield) { "true" } else { "false" }
 
 Push-Location $root
 try {
@@ -102,11 +93,6 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed (exit $LASTEXITCODE)" }
 } finally {
     Pop-Location
-    if ($null -eq $prevShieldEnv) {
-        Remove-Item Env:OPTIMA_SHIELD_BUNDLED -ErrorAction SilentlyContinue
-    } else {
-        $env:OPTIMA_SHIELD_BUNDLED = $prevShieldEnv
-    }
 }
 
 $targetDir = Join-Path $root "target\$profile"
@@ -139,24 +125,12 @@ if (Test-Path $driversSrc) {
     }
 }
 
-if ($includeShield) {
-    Copy-Item $shieldSrc (Join-Path $out "Optima.Shield.exe") -Force
-}
-
 $exe = Join-Path $out "Optima.exe"
 $helper = Join-Path $out "Optima.Watchdog.exe"
 $exeInfo = Get-Item $exe
 $helperInfo = Get-Item $helper
 Write-Host ("done: {0} ({1:N1} MB, built {2})" -f $exe, ($exeInfo.Length / 1MB), $exeInfo.LastWriteTime)
 Write-Host ("helper: {0} ({1:N1} MB)" -f $helper, ($helperInfo.Length / 1MB))
-
-# Optima Shield is not built here: it arrives as vendor\shield\Optima.Shield.exe. Say which kind of
-# payload this is, so a build without it is never published by accident.
-if (Test-Path (Join-Path $out "Optima.Shield.exe")) {
-    Write-Host "protected play: Optima.Shield.exe is in the payload"
-} else {
-    Write-Host "protected play: NOT in this payload (no vendor\shield\Optima.Shield.exe). This build runs without it."
-}
 
 if ($Run) {
     Start-Process -FilePath $exe -WorkingDirectory $out

@@ -387,35 +387,6 @@ fn the_standby_cleaner_refuses_missing_or_out_of_range_thresholds() {
 }
 
 #[test]
-fn the_shield_starts_only_in_a_known_mode_and_only_when_it_is_the_built_file() {
-    refuses(IpcCommand::LaunchShield, &[&[], &[("mode", "PLAY")], &[("mode", "play ")], &[("mode", "debug")]], "Invalid mode.");
-
-    let base = TempDir::new("shield");
-    let executor = executor(&base.0);
-    let message = |answer: Answer| answer.unwrap().unwrap_err();
-    assert_eq!(message(executor.launch_shield(Some("play"), None)), "This build of Optima has no protection module.");
-    assert_eq!(message(executor.launch_shield(Some("watch"), Some(""))), "This build of Optima has no protection module.");
-    assert!(
-        message(executor.launch_shield(Some("play"), Some("AB"))).starts_with("Optima Shield could not be started: "),
-        "no file beside the helper"
-    );
-    std::fs::write(base.0.join("Optima.Shield.exe"), "not the shield").unwrap();
-    assert_eq!(
-        message(executor.launch_shield(Some("watch"), Some("0".repeat(64).as_str()))),
-        "Optima Shield is not the file this version of Optima was built with."
-    );
-
-    // This build: from source (no vendor/shield file) it refuses outright, as 0.8.8 did.
-    let mut executor = super::tests::executor(&base.0);
-    let error = refused(&mut executor, IpcCommand::LaunchShield, &[("mode", "play")]);
-    if SHIELD_SHA256.is_none() {
-        assert_eq!(error, "This build of Optima has no protection module.");
-    } else {
-        assert_eq!(error, "Optima Shield is not the file this version of Optima was built with.");
-    }
-}
-
-#[test]
 fn only_the_two_virtualization_features_can_be_enabled() {
     refuses(
         IpcCommand::EnableWindowsFeature,

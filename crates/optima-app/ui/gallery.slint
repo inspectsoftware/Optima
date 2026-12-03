@@ -287,7 +287,7 @@ export component Gallery inherits Window {
                     tag: "list rows";
                     ScrollView {
                         height: 110px;
-                        for r[i] in ["Critical Ops", "Google Play Games", "Shield", "Discord", "OBS", "Steam", "Chrome", "Explorer"]: ListRow {
+                        for r[i] in ["Critical Ops", "Google Play Games", "OBS Studio", "Discord", "OBS", "Steam", "Chrome", "Explorer"]: ListRow {
                             label: r;
                             selected: i == root.picked-row;
                             clicked => { root.picked-row = i; }
@@ -370,7 +370,7 @@ export component Gallery inherits Window {
                         ValueText { text: "238"; width: 60px; }
                         ValueText { text: "171"; color: Theme.text-muted; }
                     }
-                    for r[i] in ["Critical Ops", "Google Play Games", "Shield"]: ListRow {
+                    for r[i] in ["Critical Ops", "Google Play Games", "Discord"]: ListRow {
                         label: r;
                         selected: i == root.picked-row;
                         clicked => { root.picked-row = i; }

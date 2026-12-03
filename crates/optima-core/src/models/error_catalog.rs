@@ -398,15 +398,6 @@ pub static ALL: &[ErrorCatalogEntry] = &[
             "Check whether security software quarantined Optima.Watchdog.exe, and restore it",
         ]),
     entry(
-        "SHIELD_MISSING",
-        "Optima Shield is missing",
-        "Optima.Shield.exe is not next to Optima.exe. It is the program that runs protected play, so sessions on this PC are not protected until it is back.",
-        "Security software removed the file, or the install is incomplete. Optima Shield asks for administrator rights and is new, and some security software distrusts a program like that until it has seen it often.",
-        &[
-            "Check whether security software quarantined Optima.Shield.exe, and restore it",
-            "Reinstall Optima from its setup",
-        ]),
-    entry(
         "VIRTUALIZATION_OFF",
         "Hardware virtualization is off",
         "The processor's virtualization support (Intel VT-x, AMD-V or SVM) is disabled in the firmware. Google Play Games cannot run the game without it.",
@@ -619,7 +610,7 @@ mod tests {
 
     #[test]
     fn the_launch_pipelines_own_codes_are_in_the_guide() {
-        for code in ["UNEXPECTED", "GPG_NOT_FOUND", "POWER_PLAN_UNAVAILABLE", "LAUNCH_STEP_SKIPPED", "SESSION_NOT_SAVED", "SHIELD_MISSING"] {
+        for code in ["UNEXPECTED", "GPG_NOT_FOUND", "POWER_PLAN_UNAVAILABLE", "LAUNCH_STEP_SKIPPED", "SESSION_NOT_SAVED"] {
             assert!(find(code).is_some(), "{code}");
         }
     }

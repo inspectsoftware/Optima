@@ -12,7 +12,7 @@
 ![Rust](https://img.shields.io/badge/Rust-Slint-DEA584)
 [![Discord](https://img.shields.io/discord/1541945386988470382?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/bGuJ4tvsF7)
 
-[Download](#downloading) · [Features](#features) · [Building](#building) · [Security](#security-boundaries) · [Protected play](#protected-play) · [Discord](#community)
+[Download](#downloading) · [Features](#features) · [Building](#building) · [Security](#security-boundaries) · [Discord](#community)
 
 <img src="docs/readme/banner.png" alt="Optima: the launcher built for Critical Ops on PC" width="820">
 
@@ -21,9 +21,8 @@
 By Inspect Software; see [LICENSE](LICENSE).
 
 Optima runs beside the game, never inside it: no injection, no binary or network tampering, and it
-does not read or change the game's memory. Protected play, for tournaments, is done by a separate
-program that is installed with Optima and described under [Protected play](#protected-play). Optima
-sets up the environment with documented Windows APIs and restores every change when the game exits.
+does not read or change the game's memory. Optima sets up the environment with documented Windows
+APIs and restores every change when the game exits.
 
 Two exceptions, both opt-in:
 
@@ -67,9 +66,9 @@ flowchart LR
 - **Discord activity**, ranked session stats from the public Critical Ops profile API, and news.
 - **OptimaBot**, the Discord bot that draws Critical Ops stats cards and links your Discord account
   to the game account Optima already tracks: `/link` here, a code into Settings, and `/searchplayer`
-  from then on. It also keeps the record of protected play sessions, for tournament organizers. It
-  lives in its own repository, [inspectsoftware/OptimaBot](https://github.com/inspectsoftware/OptimaBot),
-  so building or installing Optima never needs it.
+  from then on. It lives in its own repository,
+  [inspectsoftware/OptimaBot](https://github.com/inspectsoftware/OptimaBot), so building or
+  installing Optima never needs it.
 
 ## Downloading
 
@@ -117,7 +116,6 @@ crates/optima-win      Win32/WMI: display, virtual display driver, power, proces
 crates/optima-helper   the elevated helper, packaged as Optima.Watchdog.exe (a fixed list of commands only)
 crates/optima-app      Slint UI, packaged as Optima.exe
 crates/optima-sign     release-side update signature tool (used by installer.ps1 -Release)
-vendor/shield          where an official build finds Optima.Shield.exe (not in this repository)
 ```
 
 Without the game: Settings > "mock fps provider" fakes the frametime feed, and
@@ -144,16 +142,13 @@ to ignore).
 ## Security boundaries
 
 The UI never runs elevated. `Optima.Watchdog.exe` performs only a fixed list of validated
-operations over a private, ACL-restricted pipe. One of them starts Optima Shield with administrator
-rights: only the file beside the helper, and only when its SHA-256 is the one that was written into
-the helper when this version was built. FPS measurement is an ETW present trace. The
+operations over a private, ACL-restricted pipe. FPS measurement is an ETW present trace. The
 app contacts, exhaustively: the game's own endpoints or a reference host (ICMP),
 `default.prod.copsapi.criticalforce.fi` (public profile, only with an in-game name set),
 `criticalopsgame.com` (news), `discord.com` (which presence artwork exists, only with presence on),
 OptimaBot, the community Discord bot (account linking), the local Discord client over IPC, and
 GitHub: `api.github.com` once at every start to ask whether a newer release is out (a switch in
 Settings turns that off), and `github.com` for the setup when you press Update.
-Optima Shield, while it runs, contacts OptimaBot and nothing else.
 
 Updates: HOME shows a notice when a newer release exists. Update downloads that release's setup,
 checks it, and runs it; Windows asks once for administrator approval and Optima reopens when it is
@@ -178,44 +173,9 @@ and the support archive mask tokens, the Windows user name, the machine name and
 paths, and so does the log's detail pane on the Debug page. The log files on disk are the raw
 originals and stay on the PC.
 
-Pressing "link account" in Settings sends the link code, the player identity and this PC's protected
-play public key (Optima Shield holds the key and prints its public half) to OptimaBot, once, and
-stores the answer. Optima itself sends OptimaBot nothing else; what Optima Shield sends is listed
-under [Protected play](#protected-play). Running your own bot: set `discordBotUrl` in `config.json`;
-the app has no field for it. A bot you run yourself has no protected play: Shield reports to the
-community bot only.
-
-## Protected play
-
-Protected play lets a tournament organizer check that a player's session was watched. It is done by
-**Optima Shield**, a separate program installed beside `Optima.exe`.
-
-- Shield is closed source, so that cheat makers cannot read how it looks. It is not in this
-  repository, and a build made from this repository has no Shield: it runs without protected play
-  and its Settings page says so. Everything this repository does about protected play is in
-  `crates/optima-core/src/protection.rs`, which starts the program and shows what it says about
-  itself, and in the helper's `LaunchShield` command.
-- It runs only on a PC that is linked to a Discord account (Settings, DISCORD, "link account"), and
-  only after the player has read the "What protected play does" screen. It cannot be turned off
-  while the PC is linked. Unlinking (`/unlink` in Discord) turns it off.
-- It starts at PLAY, or when watch mode finds the game running, and stops when Optima closes.
-  Nothing of it stays behind. It can be ended from Task Manager at any time; the session is then
-  recorded as stopped.
-- With administrator rights it sees more. PLAY asks for them once, in the same prompt as the helper.
-  Without them (the prompt was declined, or the Windows account is not an administrator) it still
-  runs, and the session is recorded as reduced coverage.
-- While it runs it reports to OptimaBot about every 10 seconds: the Critical Ops account id, its own
-  version, the Windows build number, whether it has administrator rights and how long the PC has
-  been awake. Each report is signed with a key that was made on this PC and never leaves it.
-- In this version no check looks at the PC yet: a session says that Shield ran and reported. The
-  "What protected play does" screen lists what the coming versions look at, and this section is
-  changed in the same version that starts each of those.
-- It never changes, blocks or closes any program, and it bans no one. People read the record and
-  decide.
-- Who sees what: a player sees their own sessions with `/protected` in Discord. Organizers of a
-  Discord server the player is a member of can see, with `/verify`, whether the player is in a
-  protected session right now, and nothing else. Organizers of servers that Optima has approved can
-  see the session history.
+Pressing "link account" in Settings sends the link code and the player identity to OptimaBot,
+once, and stores the answer. Optima sends OptimaBot nothing else. Running your own bot: set
+`discordBotUrl` in `config.json`; the app has no field for it.
 
 ---
 

@@ -32,11 +32,9 @@ param(
     # Publish configuration (used only with -Publish).
     [string]$Configuration = "Release",
     [string]$Runtime = "win-x64",
-    # Publish without Optima Shield (used only with -Publish).
-    [switch]$NoShield,
-    # A setup that is going on the releases page: republished from source, without Optima Shield,
-    # and signed for the in-app update (Optima-Setup-<version>.exe.sig beside it). Stops before
-    # building anything when the signing key is not on this machine.
+    # A setup that is going on the releases page: republished from source and signed for the
+    # in-app update (Optima-Setup-<version>.exe.sig beside it). Stops before building anything
+    # when the signing key is not on this machine.
     [switch]$Release,
     # The private key of the update signature. Never in a repository; see crates\optima-sign.
     [string]$SigningKey = (Join-Path $env:USERPROFILE ".optima\update-signing-key.pem")
@@ -62,13 +60,12 @@ if ($Release) {
     }
     if ($Label) { throw "-Release builds the plain Optima-Setup-<version>.exe; -Label is for dev builds." }
     $Publish = $true
-    $NoShield = $true
 }
 
 # --- The publish payload -----------------------------------------------------
 
 if ($Publish) {
-    $publishArgs = @{ Configuration = $Configuration; Runtime = $Runtime; Output = $sourceDir; NoShield = $NoShield }
+    $publishArgs = @{ Configuration = $Configuration; Runtime = $Runtime; Output = $sourceDir }
     & (Join-Path $root "publish.ps1") @publishArgs
     if ($LASTEXITCODE -ne 0) { throw "publish.ps1 failed (exit $LASTEXITCODE)" }
 }

@@ -33,7 +33,6 @@ use optima_core::health::{CrashMarker, ExceptionDetail, PreviousRun};
 use optima_core::json::{Stamp, unix_ticks_now};
 use optima_core::models::AppSettings;
 use optima_core::monitoring::GamePresence;
-use optima_core::protection::ShieldPresence;
 use optima_core::theming::motion_policy;
 use slint::ComponentHandle;
 
@@ -540,44 +539,6 @@ fn start_services(shell: &std::rc::Rc<shell::Shell>) {
         }));
     }
 
-    // Protected play: started at PLAY (its one prompt belongs there), and here for a game watch
-    // mode found running, without a prompt. A session that is not protected is said at once,
-    // wherever the player is looking: before a tournament match is the only time it is of use.
-    {
-        let me = Arc::downgrade(ctx);
-        ctx.watch.add_watch_session_started_handler(Box::new(move |_| {
-            if let Some(ctx) = me.upgrade() {
-                std::thread::spawn(move || {
-                    let _ = ctx.shield.start("watch", false, &ctx.stopping);
-                });
-            }
-        }));
-        let me = Arc::downgrade(ctx);
-        ctx.orchestrator.add_session_ended_handler(Box::new(move |_| {
-            if let Some(ctx) = me.upgrade() {
-                ctx.shield.session_ended();
-            }
-        }));
-        ctx.shield.add_changed_handler(Box::new(|state| {
-            let running = state.kind == ShieldPresence::Protected;
-            let unprotected = state.kind == ShieldPresence::Unprotected;
-            let message = state.message.clone();
-            let _ = slint::invoke_from_event_loop(move || {
-                // Anyone who looks at the tray can tell that the module is running.
-                tray::set_tip(if running { "Optima · Shield running" } else { "Optima" });
-                if !unprotected {
-                    return;
-                }
-                const TITLE: &str = "This session is not protected";
-                if WINDOW_VISIBLE.load(std::sync::atomic::Ordering::SeqCst) {
-                    toasts::show(TITLE, &message, ToastKind::Warn, Some(("settings", Box::new(|| navigate("SETTINGS")))));
-                } else {
-                    tray::show_balloon(TITLE, &message);
-                }
-            });
-        }));
-    }
-
     {
         let (evaluate, weak) = (evaluate, shell.ui.clone());
         ctx.presence.add_presence_handler(Box::new(move |change| {
@@ -687,6 +648,25 @@ fn initialize(ctx: Arc<AppContext>, window_shown: Arc<WindowShown>, previous: Pr
         Err(e) => tracing::error!(error = %e, "Startup initialization failed"),
     }
 
+    {
+        let window_shown = window_shown.clone();
+        std::thread::spawn(move || {
+            if optima_win::defender::real_time_protection_on() == Some(true) {
+                tracing::info!("Microsoft Defender real-time protection is on");
+                window_shown.wait();
+                let open: Box<dyn FnOnce() + Send> = Box::new(|| {
+                    let _ = optima_win::launchers::shell_execute("windowsdefender://threatsettings", None);
+                });
+                toasts::show(
+                    "Microsoft Defender is on",
+                    "Optima might not work as intended while Defender's real-time protection is on. If Optima or its files get blocked, add Optima's folder as an exclusion in Windows Security.",
+                    ToastKind::Warn,
+                    Some(("open", open)),
+                );
+            }
+        });
+    }
+
     let settings = ctx.settings.get();
     if !settings.first_run_completed {
         window_shown.wait();
@@ -778,7 +758,7 @@ fn background_status_loop(ctx: &Arc<AppContext>) {
 }
 
 /// App.OnExit: a running session ends while its services are still up (capture stops, the system
-/// is put back, the session is saved); the Shield is told to go; the services stop, bounded, so
+/// is put back, the session is saved); the services stop, bounded, so
 /// one that hangs never keeps a dead instance alive.
 fn exit(instance: win::SingleInstance, marker: &CrashMarker) {
     tray::remove();
@@ -790,7 +770,6 @@ fn exit(instance: win::SingleInstance, marker: &CrashMarker) {
         if !ctx.orchestrator.stop(Duration::from_secs(10)) {
             tracing::warn!("The running session did not end within 10 seconds; the recovery prompt will appear on next start");
         }
-        ctx.shield.stop();
         ctx.stopping.cancel();
         let services = ctx.clone();
         let (tx, rx) = std::sync::mpsc::channel();
