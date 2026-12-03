@@ -449,11 +449,11 @@ pub trait VirtualDisplayProvider: Send + Sync {
     fn capabilities(&self) -> Result<DriverCapabilities>;
     fn initialize(&self) -> Result<()>;
     fn create_display(&self) -> Result<()>;
-    fn enable_display(&self) -> Result<()>;
+    fn enable_display(&self, cancel: &Cancel) -> Result<()>;
     fn disable_display(&self) -> Result<()>;
     fn set_resolution(&self, width: i32, height: i32) -> Result<()>;
     fn set_refresh_rate(&self, refresh_rate: i32) -> Result<()>;
-    fn set_mode(&self, mode: DisplayMode) -> Result<()>;
+    fn set_mode(&self, mode: DisplayMode, cancel: &Cancel) -> Result<()>;
     fn supported_modes(&self) -> Result<Vec<DisplayMode>>;
     fn current_mode(&self) -> Result<Option<DisplayMode>>;
     fn is_display_active(&self) -> Result<bool>;

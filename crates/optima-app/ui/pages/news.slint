@@ -47,6 +47,7 @@ export component NewsPage inherits ScrollView {
                 TextBox {
                     width: 180px;
                     label: "Filter the feed (e.g. controls, map, clan)";
+                    placeholder: "filter";
                     text: NewsState.filter;
                     edited(t) => { NewsState.filter-edited(t); }
                 }

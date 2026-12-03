@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use tracing::info;
 
 use optima_core::abstractions::{DriverCapabilities, VirtualDisplayProvider};
-use optima_core::error::{Error, Result, UserFriendlyError};
+use optima_core::error::{Cancel, Error, Result, UserFriendlyError};
 use optima_core::models::{DisplayInfo, DisplayMode};
 use optima_core::text;
 
@@ -104,7 +104,7 @@ impl VirtualDisplayProvider for MockVirtualDisplayProvider {
         Ok(())
     }
 
-    fn enable_display(&self) -> Result<()> {
+    fn enable_display(&self, _: &Cancel) -> Result<()> {
         self.maybe_fail("enable_display")?;
         self.ensure_initialized()?;
         let mut s = self.state.lock().unwrap();
@@ -129,7 +129,7 @@ impl VirtualDisplayProvider for MockVirtualDisplayProvider {
         super::set_refresh_rate_keeping_size(self, refresh_rate)
     }
 
-    fn set_mode(&self, mode: DisplayMode) -> Result<()> {
+    fn set_mode(&self, mode: DisplayMode, _: &Cancel) -> Result<()> {
         self.maybe_fail("set_mode")?;
         let mut s = self.state.lock().unwrap();
         if !s.enabled {
@@ -194,10 +194,10 @@ mod tests {
     #[test]
     fn full_lifecycle_enable_set_mode_disable() {
         let p = ready();
-        p.enable_display().unwrap();
+        p.enable_display(&Cancel::new()).unwrap();
         assert!(p.is_display_active().unwrap());
 
-        p.set_mode(DisplayMode::new(1920, 1080, 240)).unwrap();
+        p.set_mode(DisplayMode::new(1920, 1080, 240), &Cancel::new()).unwrap();
         assert_eq!(p.current_mode().unwrap(), Some(DisplayMode::new(1920, 1080, 240)));
 
         p.disable_display().unwrap();
@@ -207,14 +207,14 @@ mod tests {
 
     #[test]
     fn set_mode_before_enable_fails() {
-        assert!(matches!(ready().set_mode(DisplayMode::new(1920, 1080, 240)), Err(Error::Other(_))));
+        assert!(matches!(ready().set_mode(DisplayMode::new(1920, 1080, 240), &Cancel::new()), Err(Error::Other(_))));
     }
 
     #[test]
     fn set_mode_unsupported_mode_is_a_friendly_error() {
         let p = ready();
-        p.enable_display().unwrap();
-        match p.set_mode(DisplayMode::new(640, 480, 999)) {
+        p.enable_display(&Cancel::new()).unwrap();
+        match p.set_mode(DisplayMode::new(640, 480, 999), &Cancel::new()) {
             Err(Error::Optima(e)) => assert_eq!(e.code, "DISPLAY_MODE_UNSUPPORTED"),
             other => panic!("{other:?}"),
         }
@@ -222,14 +222,14 @@ mod tests {
 
     #[test]
     fn enable_without_initialize_fails() {
-        assert!(MockVirtualDisplayProvider::new().enable_display().is_err());
+        assert!(MockVirtualDisplayProvider::new().enable_display(&Cancel::new()).is_err());
     }
 
     #[test]
     fn restore_original_state_reverts_to_the_state_at_initialize() {
         let p = ready(); // captured state: disabled
-        p.enable_display().unwrap();
-        p.set_mode(DisplayMode::new(2560, 1440, 165)).unwrap();
+        p.enable_display(&Cancel::new()).unwrap();
+        p.set_mode(DisplayMode::new(2560, 1440, 165), &Cancel::new()).unwrap();
 
         p.restore_original_state().unwrap();
 
@@ -241,14 +241,14 @@ mod tests {
         let p = MockVirtualDisplayProvider::new();
         *p.fail_operation.lock().unwrap() = Some("Enable_Display".into());
         p.initialize().unwrap();
-        assert!(p.enable_display().is_err());
+        assert!(p.enable_display(&Cancel::new()).is_err());
     }
 
     #[test]
     fn set_resolution_keeps_the_current_refresh_rate() {
         let p = ready();
-        p.enable_display().unwrap();
-        p.set_mode(DisplayMode::new(1920, 1080, 240)).unwrap();
+        p.enable_display(&Cancel::new()).unwrap();
+        p.set_mode(DisplayMode::new(1920, 1080, 240), &Cancel::new()).unwrap();
 
         p.set_resolution(2560, 1440).unwrap();
 

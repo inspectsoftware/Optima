@@ -121,7 +121,7 @@ fn is_mode_applied(current: Option<DisplayMode>, requested: DisplayMode) -> bool
 }
 
 struct State {
-    original_settings_xml: Option<String>,
+    original_settings_xml: Option<Vec<u8>>,
     backup_path: Option<PathBuf>,
     settings_changed: bool,
     device_was_enabled_initially: bool,
@@ -216,18 +216,20 @@ impl MttVddProvider {
         Ok(())
     }
 
-    fn wait_for_display_state(&self, active: bool, timeout: Duration) -> Result<bool> {
+    fn wait_for_display_state(&self, active: bool, timeout: Duration, cancel: &Cancel) -> Result<bool> {
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
             if self.is_display_active()? == active {
                 return Ok(true);
             }
-            std::thread::sleep(WAIT_POLL);
+            if !cancel.sleep(WAIT_POLL) {
+                return Err(Error::Cancelled);
+            }
         }
         Ok(false)
     }
 
-    fn wait_for_advertised_mode(&self, mode: DisplayMode, timeout: Duration) -> Result<bool> {
+    fn wait_for_advertised_mode(&self, mode: DisplayMode, timeout: Duration, cancel: &Cancel) -> Result<bool> {
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
             if let Some(display) = self.display_info()?
@@ -235,13 +237,15 @@ impl MttVddProvider {
             {
                 return Ok(true);
             }
-            std::thread::sleep(WAIT_POLL);
+            if !cancel.sleep(WAIT_POLL) {
+                return Err(Error::Cancelled);
+            }
         }
         Ok(false)
     }
 
-    fn send_device_command(&self, command: IpcCommand, instance_id: &str) -> Result<()> {
-        if !self.elevation.ensure_started(&Cancel::new())? {
+    fn send_device_command(&self, command: IpcCommand, instance_id: &str, cancel: &Cancel) -> Result<()> {
+        if !self.elevation.ensure_started(cancel)? {
             return Err(fail(
                 "ELEVATION_DECLINED",
                 "Administrator access is needed to switch the virtual display.",
@@ -249,7 +253,7 @@ impl MttVddProvider {
                 &["Approve the administrator prompt when launching", "Or enable the Virtual Display Driver manually in Device Manager"],
             ));
         }
-        let response = self.elevation.send(IpcRequest::new(command).arg("instanceId", instance_id), &Cancel::new())?;
+        let response = self.elevation.send(IpcRequest::new(command).arg("instanceId", instance_id), cancel)?;
         if !response.success {
             return Err(Error::optima(UserFriendlyError::new(
                 "DEVICE_TOGGLE_FAILED",
@@ -262,15 +266,16 @@ impl MttVddProvider {
     }
 
     fn disable_device(&self, instance_id: &str) -> Result<()> {
-        self.send_device_command(IpcCommand::DisableDevice, instance_id)?;
-        self.wait_for_display_state(false, Duration::from_secs(10))?;
+        let restore = Cancel::new();
+        self.send_device_command(IpcCommand::DisableDevice, instance_id, &restore)?;
+        self.wait_for_display_state(false, Duration::from_secs(10), &restore)?;
         info!("Virtual display disabled");
         Ok(())
     }
 
     /// Adds the mode to vdd_settings.xml and reloads the driver; the mode to apply (the closest one
     /// already advertised when the file cannot be written).
-    fn make_driver_advertise_mode(&self, mode: DisplayMode) -> Result<DisplayMode> {
+    fn make_driver_advertise_mode(&self, mode: DisplayMode, cancel: &Cancel) -> Result<DisplayMode> {
         let settings_path = self.settings_path()?;
         if !Path::new(&settings_path).is_file() {
             return Ok(mode);
@@ -279,7 +284,7 @@ impl MttVddProvider {
         // Taken before ensure_mode adds the mode in memory: the fallback has to choose among what
         // the driver really advertises.
         let advertised = document.advertised_modes();
-        match self.write_mode_and_reload(&mut document, mode, &settings_path) {
+        match self.write_mode_and_reload(&mut document, mode, &settings_path, cancel) {
             Err(Error::Io(e)) => {
                 let Some(closest) = closest_advertised_mode(&advertised, mode) else {
                     let mut error = UserFriendlyError::new(
@@ -301,7 +306,7 @@ impl MttVddProvider {
         }
     }
 
-    fn write_mode_and_reload(&self, document: &mut VddSettingsDocument, mode: DisplayMode, settings_path: &str) -> Result<()> {
+    fn write_mode_and_reload(&self, document: &mut VddSettingsDocument, mode: DisplayMode, settings_path: &str, cancel: &Cancel) -> Result<()> {
         if document.ensure_mode(mode)? {
             let backup = self.state.lock().unwrap().backup_path.clone();
             if let Some(backup) = backup {
@@ -316,20 +321,22 @@ impl MttVddProvider {
             info!("Added {mode} to vdd_settings.xml, reloading driver");
         }
         self.reload_driver()?;
-        if !self.wait_for_advertised_mode(mode, Duration::from_secs(10))? {
+        if !self.wait_for_advertised_mode(mode, Duration::from_secs(10), cancel)? {
             warn!("Driver still does not advertise {mode} after a reload; applying it anyway");
         }
         Ok(())
     }
 
-    fn verify_mode_applied(&self, requested: DisplayMode) -> Result<()> {
+    fn verify_mode_applied(&self, requested: DisplayMode, cancel: &Cancel) -> Result<()> {
         for attempt in 0..2 {
             let deadline = Instant::now() + Duration::from_secs(3);
             while Instant::now() < deadline {
                 if is_mode_applied(self.current_mode()?, requested) {
                     return Ok(());
                 }
-                std::thread::sleep(WAIT_POLL);
+                if !cancel.sleep(WAIT_POLL) {
+                    return Err(Error::Cancelled);
+                }
             }
             if attempt == 0
                 && let Some(shown) = self.display_info()?
@@ -501,9 +508,7 @@ impl VirtualDisplayProvider for MttVddProvider {
         }
 
         if path.is_file() && self.state.lock().unwrap().original_settings_xml.is_none() {
-            let bytes = std::fs::read(path)?;
-            let original = String::from_utf8_lossy(&bytes);
-            let original = original.strip_prefix('\u{feff}').unwrap_or(&original).to_string();
+            let original = std::fs::read(path)?;
             std::fs::create_dir_all(&self.paths.backups_directory)?;
             let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
             let backup = self.paths.backups_directory.join(format!("vdd_settings-{seconds}.xml"));
@@ -527,13 +532,13 @@ impl VirtualDisplayProvider for MttVddProvider {
     }
 
     fn create_display(&self) -> Result<()> {
-        self.enable_display()
+        self.enable_display(&Cancel::new())
     }
 
     /// Turns the display on according to what Device Manager says about the device: switched off is
     /// switched on, a start failure gets one restart, and a fault no restart fixes is reported by its
     /// own code at once instead of after a 15-second wait for a display that cannot come.
-    fn enable_display(&self) -> Result<()> {
+    fn enable_display(&self, cancel: &Cancel) -> Result<()> {
         if self.is_display_active()? {
             return Ok(());
         }
@@ -542,7 +547,7 @@ impl VirtualDisplayProvider for MttVddProvider {
         match action_for(device.problem_code) {
             DeviceAction::None => {}
             DeviceAction::Enable => {
-                self.send_device_command(IpcCommand::EnableDevice, &device.instance_id)?;
+                self.send_device_command(IpcCommand::EnableDevice, &device.instance_id, cancel)?;
                 let mut s = self.state.lock().unwrap();
                 s.we_enabled_device = true;
                 s.enabled_instance_id = Some(device.instance_id.clone());
@@ -551,14 +556,14 @@ impl VirtualDisplayProvider for MttVddProvider {
                 // A start failure is often a driver that came up before something it needs; starting
                 // it again once is what a disable and enable in Device Manager does by hand.
                 warn!("Virtual display device {} has problem code {}; restarting it once", device.instance_id, device.problem_code);
-                match self.send_device_command(IpcCommand::RestartDevice, &device.instance_id) {
+                match self.send_device_command(IpcCommand::RestartDevice, &device.instance_id, cancel) {
                     Err(Error::Optima(e)) if e.code == "DEVICE_TOGGLE_FAILED" => {
                         // Half a restart: the disable went through and the enable did not. The device
                         // must end switched on, as it started, and the error must name its code
                         // rather than "could not toggle".
                         warn!(error = %e.explanation, "Restarting virtual display device {} did not fully succeed; checking its state", device.instance_id);
                         if self.probe_device()?.problem_code == PROBLEM_DISABLED {
-                            self.send_device_command(IpcCommand::EnableDevice, &device.instance_id)?;
+                            self.send_device_command(IpcCommand::EnableDevice, &device.instance_id, cancel)?;
                         }
                     }
                     other => other?,
@@ -572,7 +577,7 @@ impl VirtualDisplayProvider for MttVddProvider {
             DeviceAction::Fail => return Err(problem_error(device.problem_code)),
         }
 
-        if self.wait_for_display_state(true, Duration::from_secs(5))? {
+        if self.wait_for_display_state(true, Duration::from_secs(5), cancel)? {
             self.throw_if_main_screen()?;
             info!("Virtual display created and attached to the desktop");
             return Ok(());
@@ -589,7 +594,7 @@ impl VirtualDisplayProvider for MttVddProvider {
         if self.display.attach_to_desktop(DEVICE_NAME_MARKER)? {
             info!("The virtual display was present but off the desktop; attached it");
         }
-        if self.wait_for_display_state(true, Duration::from_secs(10))? {
+        if self.wait_for_display_state(true, Duration::from_secs(10), cancel)? {
             // Active is not success: an attach that came up as the main screen and could not be taken
             // back is still active, and must fail the session rather than run it there.
             self.throw_if_main_screen()?;
@@ -644,7 +649,7 @@ impl VirtualDisplayProvider for MttVddProvider {
         super::set_refresh_rate_keeping_size(self, refresh_rate)
     }
 
-    fn set_mode(&self, mode: DisplayMode) -> Result<()> {
+    fn set_mode(&self, mode: DisplayMode, cancel: &Cancel) -> Result<()> {
         let mut display = self.display_info()?.ok_or_else(|| {
             fail(
                 "VDD_NO_DISPLAY",
@@ -661,7 +666,7 @@ impl VirtualDisplayProvider for MttVddProvider {
         //    lands on whatever the driver prefers instead (e.g. its 999 Hz placeholder mode).
         let mut mode = mode;
         if !self.display.supported_modes(&display.device_name)?.contains(&mode) {
-            mode = self.make_driver_advertise_mode(mode)?;
+            mode = self.make_driver_advertise_mode(mode, cancel)?;
             display = self.display_info()?.ok_or_else(|| {
                 fail(
                     "VDD_NO_DISPLAY",
@@ -674,7 +679,7 @@ impl VirtualDisplayProvider for MttVddProvider {
 
         // 2. Apply the mode on the Windows side (for the session; never persisted to the registry).
         self.display.apply_mode(&display.device_name, mode)?;
-        self.verify_mode_applied(mode)
+        self.verify_mode_applied(mode, cancel)
     }
 
     fn supported_modes(&self) -> Result<Vec<DisplayMode>> {
@@ -858,7 +863,7 @@ pub(crate) mod tests {
         // No display: the modes come from the file, and no mode can be applied.
         assert!(!provider.is_display_active().unwrap());
         assert_eq!(provider.supported_modes().unwrap().len(), 24);
-        assert!(matches!(provider.set_mode(DisplayMode::new(1920, 1080, 60)), Err(Error::Optima(e)) if e.code == "VDD_NO_DISPLAY"));
+        assert!(matches!(provider.set_mode(DisplayMode::new(1920, 1080, 60), &Cancel::new()), Err(Error::Optima(e)) if e.code == "VDD_NO_DISPLAY"));
         assert!(provider.is_available().unwrap());
 
         provider.restore_original_state().unwrap();
@@ -892,5 +897,17 @@ pub(crate) mod tests {
     #[ignore]
     fn reload_driver_reaches_the_real_driver() {
         assert!(write_pipe_direct(RELOAD_COMMAND).is_ok());
+    }
+
+    #[test]
+    fn a_cancelled_session_stops_the_display_waits_at_once() {
+        let (provider, ..) = provider_with_own_settings_file();
+        let cancel = Cancel::new();
+        cancel.cancel();
+        let started = Instant::now();
+        assert!(matches!(provider.wait_for_display_state(true, Duration::from_secs(10), &cancel), Err(Error::Cancelled)));
+        assert!(matches!(provider.wait_for_advertised_mode(DisplayMode::new(1920, 1080, 240), Duration::from_secs(10), &cancel), Err(Error::Cancelled)));
+        assert!(matches!(provider.verify_mode_applied(DisplayMode::new(1920, 1080, 240), &cancel), Err(Error::Cancelled)));
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }

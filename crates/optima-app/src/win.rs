@@ -121,8 +121,15 @@ pub fn set_foreground(hwnd: HWND) {
     }
 }
 
+/// Whether the "Auto" animation setting lets the UI move: Windows' own "Animation effects" switch
+/// is on and the processor has more than four threads, since Skia's software renderer draws every
+/// animated frame on the CPU.
+pub fn system_motion() -> bool {
+    client_area_animation() && std::thread::available_parallelism().map_or(usize::MAX, |n| n.get()) > 4
+}
+
 /// SystemParameters.ClientAreaAnimation: Windows' own "Animation effects" switch.
-pub fn client_area_animation() -> bool {
+fn client_area_animation() -> bool {
     let mut on = BOOL(1);
     let read = unsafe {
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut BOOL as *mut c_void), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0))

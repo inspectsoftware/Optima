@@ -16,6 +16,35 @@ use crate::models::DisplayMode;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VddSettingsDocument {
     text: String,
+    encoding: Encoding,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Encoding {
+    #[default]
+    Utf8,
+    Utf16Le,
+    Utf16Be,
+}
+
+fn utf16(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> String {
+    char::decode_utf16(bytes.as_chunks::<2>().0.iter().map(|p| unit(*p))).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+}
+
+/// The text and its encoding, found as XmlReader finds it: a byte order mark, or the first `<` as
+/// one UTF-16 unit.
+fn decode(bytes: &[u8]) -> (String, Encoding) {
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => (utf16(rest, u16::from_le_bytes), Encoding::Utf16Le),
+        [0xFE, 0xFF, rest @ ..] => (utf16(rest, u16::from_be_bytes), Encoding::Utf16Be),
+        [b'<', 0, ..] => (utf16(bytes, u16::from_le_bytes), Encoding::Utf16Le),
+        [0, b'<', ..] => (utf16(bytes, u16::from_be_bytes), Encoding::Utf16Be),
+        _ => (String::from_utf8_lossy(bytes).into_owned(), Encoding::Utf8),
+    }
+}
+
+fn encode_utf16(text: &str, unit: fn(u16) -> [u8; 2]) -> Vec<u8> {
+    std::iter::once(0xFEFF).chain(text.encode_utf16()).flat_map(unit).collect()
 }
 
 type Edit = (Range<usize>, String);
@@ -93,21 +122,26 @@ impl VddSettingsDocument {
     pub fn parse(xml: &str) -> Result<Self> {
         let xml = xml.strip_prefix('\u{feff}').unwrap_or(xml);
         Document::parse(xml).map_err(|e| Error::other(format!("vdd_settings.xml is not valid XML: {e}")))?;
-        Ok(Self { text: xml.to_string() })
+        Ok(Self { text: xml.to_string(), encoding: Encoding::Utf8 })
     }
 
-    /// Read as File.ReadAllText reads it: UTF-8, a byte order mark dropped.
+    /// UTF-8 or UTF-16, a byte order mark dropped; saved again in the encoding it was read in.
     pub fn load(path: &Path) -> Result<Self> {
-        Self::parse(&String::from_utf8_lossy(&std::fs::read(path)?))
+        let (text, encoding) = decode(&std::fs::read(path)?);
+        Ok(Self { encoding, ..Self::parse(&text)? })
     }
 
     pub fn to_xml_string(&self) -> &str {
         &self.text
     }
 
-    /// UTF-8 without a byte order mark, as File.WriteAllText writes.
+    /// UTF-8 without a byte order mark, as File.WriteAllText writes; UTF-16 with its byte order mark.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        std::fs::write(path, &self.text)
+        match self.encoding {
+            Encoding::Utf8 => std::fs::write(path, &self.text),
+            Encoding::Utf16Le => std::fs::write(path, encode_utf16(&self.text, u16::to_le_bytes)),
+            Encoding::Utf16Be => std::fs::write(path, encode_utf16(&self.text, u16::to_be_bytes)),
+        }
     }
 
     fn doc(&self) -> Document<'_> {
@@ -358,5 +392,25 @@ mod tests {
         assert_eq!(d.global_refresh_rates(), [60, 90, 120, 144, 165, 240]);
         assert_eq!(d.advertised_modes().len(), 24);
         assert_eq!(d.gpu_friendly_name(), "default");
+    }
+
+    #[test]
+    fn a_utf16_file_is_read_and_saved_back_as_utf16() {
+        let dir = crate::configuration::store::tests::TempDir::new("vdd-utf16");
+        let file = dir.0.join("vdd_settings.xml");
+        let mode = DisplayMode::new(1920, 1440, 200);
+        for (unit, bom) in [(u16::to_le_bytes as fn(u16) -> [u8; 2], [0xFF, 0xFE]), (u16::to_be_bytes, [0xFE, 0xFF])] {
+            std::fs::write(&file, encode_utf16(SAMPLE, unit)).unwrap();
+            let mut d = VddSettingsDocument::load(&file).unwrap();
+            assert_eq!(d.global_refresh_rates(), [60, 144]);
+            assert!(d.ensure_mode(mode).unwrap());
+            d.save(&file).unwrap();
+            let saved = std::fs::read(&file).unwrap();
+            assert_eq!(saved[..2], bom);
+            assert!(VddSettingsDocument::load(&file).unwrap().advertised_modes().contains(&mode));
+        }
+        let without_bom: Vec<u8> = SAMPLE.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        std::fs::write(&file, without_bom).unwrap();
+        assert_eq!(VddSettingsDocument::load(&file).unwrap().global_refresh_rates(), [60, 144]);
     }
 }

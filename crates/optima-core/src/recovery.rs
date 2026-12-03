@@ -157,7 +157,7 @@ mod tests {
     use super::*;
     use crate::abstractions::{DriverCapabilities, RecoveryService as _};
     use crate::configuration::store::tests::TempDir;
-    use crate::error::Guid;
+    use crate::error::{Cancel, Guid};
     use crate::models::{DisplayInfo, DisplayMode, PerformanceProfile, PowerPlanKind, PowerScheme, ProcessStateSnapshot};
 
     fn refused() -> Error {
@@ -255,9 +255,9 @@ mod tests {
             Ok(())
         }
         fn create_display(&self) -> Result<()> {
-            self.enable_display()
+            self.enable_display(&Cancel::new())
         }
-        fn enable_display(&self) -> Result<()> {
+        fn enable_display(&self, _: &Cancel) -> Result<()> {
             self.log.lock().unwrap().push("enable".into());
             Ok(())
         }
@@ -271,7 +271,7 @@ mod tests {
         fn set_refresh_rate(&self, _: i32) -> Result<()> {
             Ok(())
         }
-        fn set_mode(&self, _: DisplayMode) -> Result<()> {
+        fn set_mode(&self, _: DisplayMode, _: &Cancel) -> Result<()> {
             Ok(())
         }
         fn supported_modes(&self) -> Result<Vec<DisplayMode>> {

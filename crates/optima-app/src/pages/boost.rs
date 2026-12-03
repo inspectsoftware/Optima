@@ -50,16 +50,12 @@ struct SampleEntry {
     start: Option<Stamp>,
 }
 
+#[derive(Default)]
 struct CpuSampler {
     entries: HashMap<i32, SampleEntry>,
     sampled_at: Option<Instant>,
 }
 
-impl Default for CpuSampler {
-    fn default() -> Self {
-        Self { entries: HashMap::new(), sampled_at: None }
-    }
-}
 
 impl CpuSampler {
     fn clear(&mut self) {
@@ -135,7 +131,7 @@ fn format_thousands(n: i64) -> String {
     }
     let len = digits.len();
     for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (len - i) % 3 == 0 {
+        if i > 0 && (len - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(ch);
@@ -1504,7 +1500,7 @@ fn refresh_readout() {
 
         let tile_held = if !p.demotion_enabled {
             BoostTile {
-                kicker: "PROGRAMS HELD BACK".into(),
+                kicker: "HELD BACK".into(),
                 value: DASH.into(),
                 unit: SharedString::new(),
                 line: "switched off · they run as usual".into(),
@@ -1513,7 +1509,7 @@ fn refresh_readout() {
             }
         } else if !p.boost_on {
             BoostTile {
-                kicker: "PROGRAMS HELD BACK".into(),
+                kicker: "HELD BACK".into(),
                 value: DASH.into(),
                 unit: SharedString::new(),
                 line: "Boost is off".into(),
@@ -1522,7 +1518,7 @@ fn refresh_readout() {
             }
         } else if !demotion.game_on_screen {
             BoostTile {
-                kicker: "PROGRAMS HELD BACK".into(),
+                kicker: "HELD BACK".into(),
                 value: DASH.into(),
                 unit: SharedString::new(),
                 line: "waiting for Critical Ops".into(),
@@ -1538,7 +1534,7 @@ fn refresh_readout() {
                 "reading what they use".into()
             };
             BoostTile {
-                kicker: "PROGRAMS HELD BACK".into(),
+                kicker: "HELD BACK".into(),
                 value: held_count.to_string().into(),
                 unit: if held_count == 1 { "process" } else { "processes" }.into(),
                 line: line.into(),

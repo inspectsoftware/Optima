@@ -156,7 +156,7 @@ impl DisplaySetupCheck {
             topology = Some(self.displays.capture_topology()?);
             self.provider.initialize()?;
             if !self.provider.is_display_active()? {
-                self.provider.enable_display()?;
+                self.provider.enable_display(cancel)?;
                 // A device that was on from the start (its display only off the desktop, or a
                 // fault the restart fixed) ends the check on, as it started, not switched off.
                 enabled_here = !self.provider.device_was_enabled_initially();
@@ -164,7 +164,7 @@ impl DisplaySetupCheck {
             set(&mut steps, Self::APPEARS, State::Passed, "", Fix::None, None);
 
             set(&mut steps, Self::MODE, State::Running, "", Fix::None, None);
-            self.provider.set_mode(mode)?;
+            self.provider.set_mode(mode, cancel)?;
             let applied = self.provider.current_mode()?.unwrap_or(mode);
             set(&mut steps, Self::MODE, State::Passed, &applied.to_string(), Fix::None, None);
 

@@ -244,9 +244,10 @@ pub fn install_driver_package(inf_path: &str, hardware_id: &str, rebuild: bool) 
     // A new node comes up enabled, which puts a virtual monitor on the desktop the moment the driver
     // is installed, with no session asking for one. Installed means available, not on: a session (or
     // the Display page) enables the device when it wants the display.
-    if SAFE_INSTANCE_ID.is_match(hardware_id) {
-        let (code, output) = tools::run("pnputil.exe", &format!("/disable-device /deviceid \"{hardware_id}\""), tools::DEFAULT_TIMEOUT, None)?;
-        info!("pnputil /disable-device after create exit={code}: {}", tools::truncate(&output));
+    for node in fresh.iter().filter(|n| SAFE_INSTANCE_ID.is_match(&n.instance_id)) {
+        let instance_id = &node.instance_id;
+        let (code, output) = tools::run("pnputil.exe", &format!("/disable-device \"{instance_id}\""), tools::DEFAULT_TIMEOUT, None)?;
+        info!("pnputil /disable-device {instance_id} after create exit={code}: {}", tools::truncate(&output));
     }
     Ok(match problem {
         None => Installed { success: true, reboot_required: restart_pending, ..Installed::default() },

@@ -206,7 +206,7 @@ fn run_etw_probe() {
                 let kind = matched.map_or_else(String::new, |m| format!(" [{}]", format!("{:?}", m.kind).to_ascii_uppercase()));
                 rows.push((count, format!("pid {pid} {name}{kind}"), format!("{count} presents")));
             }
-            rows.sort_by(|a, b| b.0.cmp(&a.0));
+            rows.sort_by_key(|row| std::cmp::Reverse(row.0));
             Ok(rows.into_iter().map(|(_, l, d)| (l, d)).collect())
         },
         |ui, res| {

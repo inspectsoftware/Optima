@@ -87,11 +87,7 @@ export component UpdatesPage inherits ScrollView {
                         tag: entry.date;
                         VerticalLayout {
                             spacing: 6px;
-                            for change in entry.changes: HorizontalLayout {
-                                spacing: 0px;
-                                MicroText { width: 18px; text: ">"; vertical-alignment: top; }
-                                ProseText { horizontal-stretch: 1; text: change; }
-                            }
+                            for change in entry.changes: ProseText { text: "· " + change; }
                         }
                     }
                 }

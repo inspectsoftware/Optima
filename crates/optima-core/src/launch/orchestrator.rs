@@ -583,11 +583,11 @@ impl LaunchOrchestrator {
                 ctx.snapshot.virtual_display_enabled_by_us = true;
                 self.s.recovery.update_pending(&ctx.snapshot)?;
             }
-            self.run_with_repair(|| vdd.enable_display(), cancel)?;
+            self.run_with_repair(|| vdd.enable_display(cancel), cancel)?;
         }
 
         let mode = display.mode();
-        vdd.set_mode(mode)?;
+        vdd.set_mode(mode, cancel)?;
         info!(mode = %mode, "Resolution applied on virtual display");
         // Never made the main screen, whatever an old profile says: the game window opens on the
         // player's own monitor, and Windows would move it onto a new main screen nobody can see.

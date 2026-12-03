@@ -272,6 +272,7 @@ fn enabled_tweak_ids(ctx: &AppContext) -> Vec<String> {
     ids
 }
 
+#[derive(Default)]
 struct Guided {
     plan: Option<GuidedBenchmarkPlan>,
     cancel: Option<Cancel>,
@@ -279,11 +280,6 @@ struct Guided {
     run_log: Vec<String>,
 }
 
-impl Default for Guided {
-    fn default() -> Self {
-        Self { plan: None, cancel: None, cancel_requested: false, run_log: Vec::new() }
-    }
-}
 
 struct Page {
     shell: Rc<Shell>,

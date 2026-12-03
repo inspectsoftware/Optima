@@ -9,7 +9,7 @@ use tracing::info;
 
 use optima_core::abstractions::{DriverCapabilities, VirtualDisplayMaintenance, VirtualDisplayProvider};
 use optima_core::configuration::SettingsService;
-use optima_core::error::Result;
+use optima_core::error::{Cancel, Result};
 use optima_core::models::{DisplayInfo, DisplayMode};
 
 use super::{MockVirtualDisplayProvider, MttVddProvider};
@@ -104,8 +104,8 @@ impl VirtualDisplayProvider for SelectingVirtualDisplayProvider {
         self.active_provider()?.create_display()
     }
 
-    fn enable_display(&self) -> Result<()> {
-        self.active_provider()?.enable_display()
+    fn enable_display(&self, cancel: &Cancel) -> Result<()> {
+        self.active_provider()?.enable_display(cancel)
     }
 
     fn disable_display(&self) -> Result<()> {
@@ -120,8 +120,8 @@ impl VirtualDisplayProvider for SelectingVirtualDisplayProvider {
         self.active_provider()?.set_refresh_rate(refresh_rate)
     }
 
-    fn set_mode(&self, mode: DisplayMode) -> Result<()> {
-        self.active_provider()?.set_mode(mode)
+    fn set_mode(&self, mode: DisplayMode, cancel: &Cancel) -> Result<()> {
+        self.active_provider()?.set_mode(mode, cancel)
     }
 
     fn supported_modes(&self) -> Result<Vec<DisplayMode>> {

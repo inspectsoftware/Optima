@@ -1353,11 +1353,7 @@ fn change_custom_res_mode(device: String, mode: DisplayMode, done: impl FnOnce(b
     };
     update_custom_res_form();
     let dev_keep = device.clone();
-    let done = RefCell::new(Some(done));
-    // `done` is called on UI thread via our thread-local slot pattern? No, we can hold a UI-thread
-    // callback in STATE or simply pass it through a thread_local pending callback! Even simpler:
-    // keep one `Option<Box<dyn FnOnce(bool)>>` in a thread_local so `shell.background`'s `done` is `Send`.
-    CUSTOM_RES_DONE.with(|slot| *slot.borrow_mut() = done.into_inner().map(|f| Box::new(f) as Box<dyn FnOnce(bool)>));
+    CUSTOM_RES_DONE.with(|slot| *slot.borrow_mut() = Some(Box::new(done)));
 
     shell.background(
         move |ctx| ctx.display.apply_mode(&device, mode),
@@ -1396,8 +1392,10 @@ fn change_custom_res_mode(device: String, mode: DisplayMode, done: impl FnOnce(b
     );
 }
 
+type CustomResDone = Box<dyn FnOnce(bool)>;
+
 thread_local! {
-    static CUSTOM_RES_DONE: RefCell<Option<Box<dyn FnOnce(bool)>>> = const { RefCell::new(None) };
+    static CUSTOM_RES_DONE: RefCell<Option<CustomResDone>> = const { RefCell::new(None) };
 }
 
 #[cfg(test)]

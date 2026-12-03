@@ -378,7 +378,7 @@ fn read_crash_banner(ctx: &AppContext) -> CrashBannerData {
 fn refresh_crash_banner() {
     let Some(shell) = with(|p| p.shell.clone()) else { return };
     shell.background(
-        |ctx| read_crash_banner(ctx),
+        read_crash_banner,
         |ui, data| {
             let g = state(ui);
             g.set_crash_visible(data.visible);

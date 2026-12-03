@@ -79,14 +79,13 @@ pub fn parse_wifi_output(output: &str) -> String {
     let grab = |label: &str| -> Option<String> {
         for line in output.lines() {
             let trimmed = line.trim();
-            if trimmed.len() >= label.len() && trimmed[..label.len()].eq_ignore_ascii_case(label) {
-                if let Some(colon) = trimmed.find(':') {
+            if trimmed.len() >= label.len() && trimmed[..label.len()].eq_ignore_ascii_case(label)
+                && let Some(colon) = trimmed.find(':') {
                     let rest = trimmed[colon + 1..].trim();
                     if !rest.is_empty() {
                         return Some(rest.to_string());
                     }
                 }
-            }
         }
         None
     };
@@ -158,7 +157,7 @@ pub fn install(ui: &MainWindow, shell: &Rc<Shell>) {
     {
         let latest = latest_hw.clone();
         shell.ctx.hardware.add_metrics_handler(Box::new(move |m| {
-            *latest.lock().unwrap_or_else(|e| e.into_inner()) = Some(m.clone());
+            *latest.lock().unwrap_or_else(|e| e.into_inner()) = Some(*m);
         }));
     }
 
@@ -224,7 +223,7 @@ fn refresh_live() {
             p.shell.ui.upgrade(),
             p.mouse_active,
             p.shell.ctx.raw_mouse,
-            p.latest_hw.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+            *p.latest_hw.lock().unwrap_or_else(|e| e.into_inner()),
         )
     }) else {
         return;

@@ -14,7 +14,7 @@ use windows::core::HSTRING;
 use optima_core::abstractions::VirtualDisplayProvider;
 use optima_core::configuration::driver_settings::{self, REGISTRY_KEY, REGISTRY_VALUE};
 use optima_core::detection::Architecture;
-use optima_core::error::{Error, Result};
+use optima_core::error::{Cancel, Error, Result};
 use optima_core::models::DisplayMode;
 
 pub use installer::VddDriverInstaller;
@@ -64,13 +64,13 @@ pub fn os_architecture() -> Architecture {
 /// VirtualDisplayProviderBase.SetResolutionAsync: the new size at the current rate (60 Hz without one).
 pub(crate) fn set_resolution_keeping_rate(provider: &dyn VirtualDisplayProvider, width: i32, height: i32) -> Result<()> {
     let refresh = provider.current_mode()?.map(|m| m.refresh_rate).filter(|r| *r > 0).unwrap_or(60);
-    provider.set_mode(DisplayMode::new(width, height, refresh))
+    provider.set_mode(DisplayMode::new(width, height, refresh), &Cancel::new())
 }
 
 /// VirtualDisplayProviderBase.SetRefreshRateAsync: the new rate at the current size.
 pub(crate) fn set_refresh_rate_keeping_size(provider: &dyn VirtualDisplayProvider, refresh_rate: i32) -> Result<()> {
     let current = provider.current_mode()?.ok_or_else(|| Error::other("No current mode. Enable the virtual display first."))?;
-    provider.set_mode(DisplayMode { refresh_rate, ..current })
+    provider.set_mode(DisplayMode { refresh_rate, ..current }, &Cancel::new())
 }
 
 #[cfg(test)]

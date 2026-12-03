@@ -118,7 +118,7 @@ fn main() {
     // read straight from the file. Whether it moves follows that preference only: at launch nothing
     // of Optima is in the foreground yet, and that must not freeze the splash.
     if !tray_start {
-        let animate = motion_policy::is_enabled(win::client_area_animation(), Some(&read_animation_mode(&paths)));
+        let animate = motion_policy::is_enabled(win::system_motion(), Some(&read_animation_mode(&paths)));
         let card = splash::Splash::show(animate, &format!("v{VERSION}"));
         if let Some(card) = &card {
             card.set_status("starting", 0.1);

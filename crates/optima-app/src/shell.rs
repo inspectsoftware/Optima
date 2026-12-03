@@ -82,6 +82,8 @@ pub struct Shell {
     hidden_for_session: Cell<bool>,
     ambient: RefCell<Ambient>,
     ambient_timer: Timer,
+    pointer_at: Cell<Option<(f32, f32)>>,
+    pointer_timer: Timer,
     started: Instant,
     /// What Ctrl+Alt+K and TERMINATE PROCESS run. The PLAY page puts its own in (it updates its
     /// steps); until then the game is ended here.
@@ -200,7 +202,7 @@ impl Shell {
     // ---- motion and the backdrop --------------------------------------------------------------
 
     fn motion_enabled(&self) -> bool {
-        motion_policy::is_enabled(crate::win::client_area_animation(), Some(&self.animations.borrow()))
+        motion_policy::is_enabled(crate::win::system_motion(), Some(&self.animations.borrow()))
             && self.focused.get()
             && self.visible.get()
             && !self.game_running.get()
@@ -514,6 +516,8 @@ pub fn install(ui: &MainWindow, ctx: Arc<AppContext>, settings: &AppSettings) ->
         hidden_for_session: Cell::new(false),
         ambient: RefCell::new(Ambient::new()),
         ambient_timer: Timer::default(),
+        pointer_at: Cell::new(None),
+        pointer_timer: Timer::default(),
         started: Instant::now(),
         kill_game: RefCell::default(),
     });
@@ -588,13 +592,14 @@ pub fn install(ui: &MainWindow, ctx: Arc<AppContext>, settings: &AppSettings) ->
                     && ui.global::<Motion>().get_enabled()
                 {
                     let scale = window.scale_factor();
-                    let p = ui.global::<Pointer>();
-                    p.set_x(position.x as f32 / scale);
-                    p.set_y(position.y as f32 / scale);
-                    p.set_inside(true);
+                    shell.pointer_at.set(Some((position.x as f32 / scale, position.y as f32 / scale)));
+                    if !shell.pointer_timer.running() {
+                        shell.pointer_timer.start(TimerMode::SingleShot, POINTER_FRAME, apply_pointer);
+                    }
                 }
             }
             WindowEvent::CursorLeft { .. } => {
+                shell.pointer_at.set(None);
                 if let Some(ui) = shell.ui.upgrade() {
                     ui.global::<Pointer>().set_inside(false);
                 }
@@ -610,6 +615,21 @@ pub fn install(ui: &MainWindow, ctx: Arc<AppContext>, settings: &AppSettings) ->
     shell.draw_pools();
     shell.navigate("HOME");
     shell
+}
+
+const POINTER_FRAME: Duration = Duration::from_millis(33);
+
+fn apply_pointer() {
+    let Some(shell) = get() else { return };
+    let Some((x, y)) = shell.pointer_at.take() else { return };
+    if let Some(ui) = shell.ui.upgrade()
+        && ui.global::<Motion>().get_enabled()
+    {
+        let p = ui.global::<Pointer>();
+        p.set_x(x);
+        p.set_y(y);
+        p.set_inside(true);
+    }
 }
 
 #[cfg(test)]

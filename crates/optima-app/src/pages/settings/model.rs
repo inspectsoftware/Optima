@@ -60,7 +60,7 @@ pub const ROWS: [Row; 26] = [
     row(0, "Saved in Optima", "Click a name to track that player.", Some("Saved players are also in the switcher at the top of the window. Stats come from Critical Force's public profile API: an ID is exact and survives a rename, a name is looked up as typed.")),
     row(1, "Theme", "Dark or light surfaces.", None),
     row(1, "Accent", "Buttons, markers and highlights.", Some("Pick a preset or type your own colour as a hex code, #RRGGBB. The square at the end shows what applies when you save.")),
-    row(1, "Animations", "Nothing moves while a game runs, whatever is chosen.", Some("As Windows follows Settings, Accessibility, Visual effects. Off makes everything arrive at once.")),
+    row(1, "Animations", "Nothing moves while a game runs, whatever is chosen.", Some("Auto follows Settings, Accessibility, Visual effects, and stays still on processors with four threads or fewer. Off makes everything arrive at once.")),
     row(2, "Game activity", "Show Critical Ops on your profile while you play.", None),
     row(2, "Launcher activity", "Also show Optima while you browse it.", None),
     row(2, "Card fields", "", Some("Pick which facts the card carries: your name, rank, emblem, ranked record, rating and the session timer, and which line Discord shows as your status. Nothing is sent while game activity is off.")),
@@ -157,7 +157,7 @@ impl Nav {
 
 pub const THEME_OPTIONS: [&str; 2] = ["Dark", "Light"];
 /// In the order of motion_policy::MODES: System, On, Off.
-pub const ANIMATION_OPTIONS: [&str; 3] = ["As Windows", "Always", "Off"];
+pub const ANIMATION_OPTIONS: [&str; 3] = ["Auto", "Always", "Off"];
 pub const PROVIDER_OPTIONS: [&str; 3] = ["Auto", "MttVdd", "Mock"];
 pub const LOG_LEVEL_OPTIONS: [&str; 5] = ["Trace", "Debug", "Information", "Warning", "Error"];
 
@@ -796,10 +796,10 @@ mod tests {
 
     #[test]
     fn animations_go_by_the_modes_order() {
-        assert_eq!(animation_label("system"), "As Windows");
+        assert_eq!(animation_label("system"), "Auto");
         assert_eq!(animation_label("On"), "Always");
         assert_eq!(animation_label("Off"), "Off");
-        assert_eq!(animation_label("whatever"), "As Windows");
+        assert_eq!(animation_label("whatever"), "Auto");
         assert_eq!(animation_mode("Always"), "On");
         assert_eq!(animation_mode("Off"), "Off");
     }

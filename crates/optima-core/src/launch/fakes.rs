@@ -654,9 +654,9 @@ impl VirtualDisplayProvider for FakeVirtualDisplay {
         Ok(())
     }
     fn create_display(&self) -> Result<()> {
-        self.enable_display()
+        self.enable_display(&Cancel::new())
     }
-    fn enable_display(&self) -> Result<()> {
+    fn enable_display(&self, _: &Cancel) -> Result<()> {
         self.note("enable".into());
         run(&self.on_enable);
         if let Some(once) = self.enable_errors.lock().unwrap().pop_front() {
@@ -677,7 +677,7 @@ impl VirtualDisplayProvider for FakeVirtualDisplay {
     fn set_refresh_rate(&self, _: i32) -> Result<()> {
         Ok(())
     }
-    fn set_mode(&self, mode: DisplayMode) -> Result<()> {
+    fn set_mode(&self, mode: DisplayMode, _: &Cancel) -> Result<()> {
         self.note(format!("mode:{mode}"));
         fail_with(&self.mode_error)
     }

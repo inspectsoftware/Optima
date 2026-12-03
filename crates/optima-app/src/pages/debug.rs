@@ -844,7 +844,7 @@ fn list_crash_bundles(ctx: &AppContext) -> Vec<DebugCrashRow> {
 fn load_crashes() {
     let Some(shell) = with(|p| p.shell.clone()) else { return };
     shell.background(
-        |ctx| list_crash_bundles(ctx),
+        list_crash_bundles,
         |ui, rows| state(ui).set_crashes(ModelRc::new(VecModel::from(rows))),
     );
 }
@@ -908,7 +908,7 @@ mod tests {
         let pass = DiagnosticResult::new("A", DiagnosticStatus::Pass);
         let warn = DiagnosticResult::new("B", DiagnosticStatus::Warning);
         let fail = DiagnosticResult::new("C", DiagnosticStatus::Fail);
-        assert_eq!(summarize_checks(&[pass.clone()]), "All good. 1/1 checks passed.");
+        assert_eq!(summarize_checks(std::slice::from_ref(&pass)), "All good. 1/1 checks passed.");
         assert_eq!(summarize_checks(&[pass.clone(), warn.clone()]), "1/2 passed, 1 warning(s), nothing blocking.");
         assert_eq!(summarize_checks(&[pass.clone(), fail.clone()]), "1 check(s) need attention.");
         assert_eq!(summarize_checks(&[pass, warn, fail]), "1 check(s) need attention, 1 warning(s).");
